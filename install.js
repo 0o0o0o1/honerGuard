@@ -18,6 +18,9 @@
     /iPhone|iPad|iPod/i.test(ua) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);   // 아이패드
   const isAndroid = /Android/i.test(ua);
+  // 아이폰의 Chrome·Edge·Firefox: 공유 버튼이 주소창 오른쪽(위)에 있어요
+  const isIOSOtherBrowser = isIOS && /CriOS|EdgiOS|FxiOS/i.test(ua);
+  const iosBrowserName = /EdgiOS/i.test(ua) ? "Edge" : /FxiOS/i.test(ua) ? "Firefox" : "Chrome";
   const isSamsung = /SamsungBrowser/i.test(ua);
   const inAppName =
     /KAKAOTALK/i.test(ua) ? "카카오톡" :
@@ -127,13 +130,27 @@
       `;
     }
 
+    if (isIOSOtherBrowser) {
+      return `
+        <h2>아이폰 홈 화면에 추가</h2>
+        <p>아이폰은 버튼 한 번으로 추가가 안 돼서, 아래 순서대로 해 주세요.</p>
+        <ol>
+          <li>${iosBrowserName} 주소창 오른쪽의 ${shareIcon} <b>공유</b> 버튼 누르기</li>
+          <li>목록을 내려서 ${plusBox} <b>홈 화면에 추가</b> 누르기</li>
+          <li>오른쪽 위 <b>추가</b> 누르기</li>
+        </ol>
+        <p><small>홈 화면에 추가가 안 보이면 Safari로 열어서 아래쪽 공유 버튼을 눌러 주세요.</small></p>
+        <div class="install-arrow up">위쪽 주소창의 공유 버튼 ↑</div>
+      `;
+    }
+
     if (isIOS) {
       return `
         <h2>아이폰 홈 화면에 추가</h2>
         <p>아이폰은 버튼 한 번으로 추가가 안 돼서, 아래 순서대로 해 주세요.</p>
         <ol>
           <li>Safari 화면 아래의 ${shareIcon} <b>공유</b> 버튼 누르기<br>
-            <small>(아이패드나 Chrome은 주소창 오른쪽에 있어요)</small></li>
+            <small>(아이패드는 주소창 오른쪽에 있어요)</small></li>
           <li>목록을 내려서 ${plusBox} <b>홈 화면에 추가</b> 누르기</li>
           <li>오른쪽 위 <b>추가</b> 누르기</li>
         </ol>
@@ -205,7 +222,9 @@
         <button class="install-guide-close" type="button">확인</button>
       </div>
     `;
-    bg.classList.toggle("ios", isIOS && !inAppName);
+    // Safari는 공유 버튼이 아래에 있어서 안내 창을 위쪽에, Chrome 등은 반대로 아래쪽에
+    bg.classList.toggle("ios", isIOS && !inAppName && !isIOSOtherBrowser);
+    bg.classList.toggle("ios-top-share", isIOSOtherBrowser && !inAppName);
     bg.classList.add("show");
   }
 })();
