@@ -101,8 +101,10 @@ function upgradeCost(item, currentLevel) {
 
 // 보급: 소모품은 살 때마다 바로 체력을 채워요
 const CONSUMABLES = [
-  { id: "dumpling", icon: "dumpling", name: "PX 냉동만두", price: 30, stamina: 15, dailyLimit: 5 },
-  { id: "ration",   icon: "ration", name: "전투식량",    price: 50, stamina: 30, dailyLimit: 3 }
+  { id: "ration",   icon: "ration",   name: "전투식량",    price: 30,  stamina: 15,  dailyLimit: 5 },
+  { id: "dumpling", icon: "dumpling", name: "PX 냉동만두", price: 50,  stamina: 30,  dailyLimit: 3 },
+  { id: "ramen",    icon: "ramen",    name: "PX 컵라면",   price: 200, stamina: 50,  dailyLimit: 3 },
+  { id: "chicken",  icon: "chicken",  name: "PX 냉동치킨", price: 300, stamina: 100, dailyLimit: 3 }
 ];
 
 // 일일 임무 (매일 0시에 초기화)

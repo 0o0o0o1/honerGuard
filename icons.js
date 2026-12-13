@@ -156,6 +156,19 @@ const ICONS = {
     <path d="M10 19.5h12" stroke="${C.dark}" stroke-width="1.5"/>
     <path d="M12 4l2 4M20 4l-2 4" stroke="${C.steel}" stroke-width="1.5"/>`,
 
+  ramen: `
+    <path d="M5 11h22l-3 17H8z" fill="${C.red}"/>
+    <rect x="4" y="8" width="24" height="4" rx="1" fill="${C.white}"/>
+    <path d="M7 18h18" stroke="${C.gold}" stroke-width="2.5"/>
+    <path d="M11 8c0-3 2-3 2-6M16 8c0-3 2-3 2-6M21 8c0-3 2-3 2-6" stroke="${C.steel}" stroke-width="1.3" fill="none" stroke-linecap="round"/>`,
+
+  chicken: `
+    <ellipse cx="13" cy="14" rx="9" ry="8" fill="#c97a2b"/>
+    <path d="M8 11q2-2 4 0M13 16q2-2 4 0M9 17q1-1 2 0" stroke="#a35d1c" stroke-width="1.3" fill="none"/>
+    <path d="M18 19l7 7" stroke="#e8d3a8" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="26" cy="25" r="2.2" fill="#f2e6c9"/>
+    <circle cx="24.5" cy="27.5" r="2.2" fill="#f2e6c9"/>`,
+
   // ----- 임무와 알림 -----
   check: `
     <circle cx="16" cy="16" r="13" fill="${C.green}"/>
