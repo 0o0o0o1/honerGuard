@@ -19,17 +19,41 @@ const FX = (() => {
     if (!soundOn) return null;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
-    if (!ctx) ctx = new AC();
-    if (ctx.state === "suspended") ctx.resume();
+    if (!ctx) {
+      // 아이폰(iOS 17+): 무음 스위치가 켜져 있어도 게임 소리가 나게
+      try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (err) {}
+      ctx = new AC();
+    }
+    // suspended(아직 안 깨어남), interrupted(아이폰에서 전화·앱 전환 뒤) 모두 다시 깨우기
+    if (ctx.state !== "running") { try { ctx.resume(); } catch (err) {} }
     return ctx;
   }
 
-  // 휴대폰은 화면을 한 번 만져야 소리를 낼 수 있어서, 첫 터치 때 미리 깨워 둬요
+  // 휴대폰은 사용자가 화면을 눌러야 소리를 낼 수 있어요.
+  // 누를 때마다 깨우고, 처음 한 번은 들리지 않는 소리를 틀어서 확실히 열어 둬요(예전 아이폰용).
+  let primed = false;
   function unlock() {
-    if (soundOn) audio();
+    if (!soundOn) return;
+    const a = audio();
+    if (!a) return;
+    if (!primed) {
+      try {
+        const buf = a.createBuffer(1, 1, 22050);
+        const src = a.createBufferSource();
+        src.buffer = buf;
+        src.connect(a.destination);
+        src.start(0);
+        primed = true;
+      } catch (err) {}
+    }
   }
-  window.addEventListener("pointerdown", unlock, { passive: true });
-  window.addEventListener("touchend", unlock, { passive: true });
+  ["pointerdown", "touchstart", "touchend", "click", "keydown"].forEach(type =>
+    window.addEventListener(type, unlock, { passive: true, capture: true })
+  );
+  // 다른 앱 갔다가 돌아오면 다시 깨울 준비
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && ctx && ctx.state !== "running") primed = false;
+  });
 
   // 음 하나: 주파수, 시작 시점(초), 길이(초), 파형, 크기, 끝 주파수(미끄러지게)
   function tone(freq, at, dur, type = "sine", vol = 0.2, endFreq = null) {
