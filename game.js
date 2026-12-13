@@ -19,7 +19,7 @@ const MAX_ITEM_LEVEL = 10;         // 장비 최대 강화 단계
 const RANKS = [
   { name: "이병", from: 1,  to: 3,  bars: 1, exam: { drill: 15, spirit: 10, success: 3 } },
   { name: "일병", from: 4,  to: 9,  bars: 2, exam: { drill: 45, spirit: 30, success: 20, spinBest: 5 } },
-  { name: "상병", from: 10, to: 15, bars: 3, exam: { drill: 100, spirit: 65, success: 60, spinBest: 7 } },
+  { name: "상병", from: 10, to: 15, bars: 3, exam: { drill: 100, spirit: 65, success: 60, spinBest: 6 } },
   { name: "병장", from: 16, to: 18, bars: 4, exam: null }
 ];
 
