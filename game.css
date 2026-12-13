@@ -7,6 +7,15 @@
   box-sizing: border-box;
 }
 
+/* 버튼을 빠르게 연타해도 화면이 확대되지 않게 (두 번 탭 확대만 끔, 두 손가락 확대는 그대로) */
+html,
+body,
+button,
+a,
+.modal-bg {
+  touch-action: manipulation;
+}
+
 body {
   margin: 0;
   background: #111;
