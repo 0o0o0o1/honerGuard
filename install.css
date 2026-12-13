@@ -131,3 +131,8 @@
   color: #fff;
   word-break: break-all;
 }
+
+/* 아이폰 Chrome 등은 공유 버튼이 위에 있어서 안내 창을 아래쪽에 */
+.install-guide-bg.ios-top-share {
+  align-items: flex-end;
+}
