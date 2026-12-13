@@ -11,6 +11,15 @@
 
   <link rel="stylesheet" href="song.css">
   <link rel="stylesheet" href="loading.css">
+
+  <!-- 로딩 화면을 이미 봤으면(게임에서 돌아온 경우) 깜빡이지 않게 바로 숨김 -->
+  <script>
+    try {
+      if (sessionStorage.getItem("honorGuardLoadingShown")) {
+        document.documentElement.classList.add("no-loading");
+      }
+    } catch (err) {}
+  </script>
   <link rel="stylesheet" href="nav.css">
 </head>
 

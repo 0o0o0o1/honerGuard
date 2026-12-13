@@ -31,3 +31,8 @@
     opacity: 0.45;
   }
 }
+
+/* 이미 로딩 화면을 본 경우(게임에서 돌아올 때)는 숨김 */
+.no-loading #loading-screen {
+  display: none;
+}
