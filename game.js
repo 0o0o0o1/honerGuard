@@ -1269,7 +1269,7 @@ function renderShop() {
   html += `<div class="section-title">PX (바로 체력 회복)</div>`;
 
   html += CONSUMABLES.map(c => {
-    const left = c.dailyLimit - boughtToday(c.id);
+    const left = Math.max(0, c.dailyLimit - boughtToday(c.id));
     return `
     <div class="action">
       <div class="icon">${icon(c.icon, 30)}</div>
