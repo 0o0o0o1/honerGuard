@@ -18,8 +18,20 @@ const STRETCH = {
   dailyLimit: 5,        // 하루 5번까지 (체력을 안 써요)
   timeLimit: 20,        // 제한 시간(초)
   fillPerSec: 15,       // 누르고 있을 때 1초에 차는 스트레칭 게이지(%)
-  maxWarnings: 3        // 3번 걸리면 실패
+  maxWarnings: 3,       // 3번 걸리면 실패
+  // 계급별 체력 회복량 (성공 / 한 번도 안 걸린 완벽 성공)
+  heal: {
+    "이병": { win: 25, perfect: 40 },
+    "일병": { win: 35, perfect: 55 },
+    "상병": { win: 50, perfect: 75 },
+    "병장": { win: 70, perfect: 100 }
+  }
 };
+
+function stretchHeal(perfect) {
+  const h = STRETCH.heal[getRank().name] || STRETCH.heal["이병"];
+  return perfect ? h.perfect : h.win;
+}
 
 const SPIN = {
   unlockLevel: 4,       // 일병 1호봉부터
@@ -36,7 +48,7 @@ const TOSS = {
 const MINIGAMES = [
   {
     id: "stretch", icon: "stretch", name: "몰래 스트레칭", unlockLevel: STRETCH.unlockLevel,
-    desc: () => `행사 중 간부 몰래! 체력 회복 · 오늘 ${STRETCH.dailyLimit - stretchPlaysToday()}/${STRETCH.dailyLimit}회 남음`,
+    desc: () => `행사 중 간부 몰래! 체력 +${stretchHeal(false)}~${stretchHeal(true)} · 오늘 ${STRETCH.dailyLimit - stretchPlaysToday()}/${STRETCH.dailyLimit}회 남음`,
     canPlay: () => stretchPlaysToday() < STRETCH.dailyLimit,
     start: () => startStretch()
   },
@@ -338,7 +350,7 @@ function startStretch() {
 
     if (result === "win") {
       const perfect = warnings === 0;
-      const heal = perfect ? 40 : 25;
+      const heal = stretchHeal(perfect);
       const spirit = perfect ? 2 : 1;
       state.stamina = Math.min(maxStamina(), state.stamina + heal);
       if (state.stamina >= maxStamina()) state.lastRegen = Date.now();
