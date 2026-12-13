@@ -164,6 +164,125 @@ button {
   color: #111;
 }
 
+/* 받을 보상이 있는 탭에 빨간 점 */
+.gtab {
+  position: relative;
+}
+
+.gtab.has-dot::after {
+  content: "";
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f44;
+}
+
+/* ===== 진급 심사 ===== */
+.card.exam {
+  border-color: #d4a017;
+}
+
+.exam-title {
+  font-weight: bold;
+  font-size: 17px;
+  color: #d4a017;
+}
+
+.req-list {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+}
+
+.req-list li {
+  display: flex;
+  justify-content: space-between;
+  padding: 6px 0;
+  border-bottom: 1px solid #2a2a2a;
+  font-size: 14px;
+  color: #f88;
+}
+
+.req-list li.ok {
+  color: #3fb950;
+}
+
+/* ===== 임무 ===== */
+.mini-bar {
+  height: 6px;
+  margin-top: 6px;
+  background: #333;
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.mini-bar > div {
+  height: 100%;
+  background: #d4a017;
+}
+
+.action.done {
+  opacity: 0.55;
+}
+
+.medals {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.medal {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 4px;
+  text-align: center;
+  background: #1e1e1e;
+  border: 1px solid #333;
+  border-radius: 12px;
+  opacity: 0.5;
+}
+
+.medal.owned {
+  opacity: 1;
+  border-color: #4b5f3f;
+}
+
+.medal.ready {
+  opacity: 1;
+  border-color: #d4a017;
+}
+
+.medal-icon {
+  font-size: 26px;
+}
+
+.medal-name {
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.medal-desc {
+  font-size: 11px;
+  color: #aaa;
+}
+
+.medal .btn {
+  min-width: 0;
+  margin-top: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+}
+
+.btn small {
+  font-weight: normal;
+  font-size: 11px;
+}
+
 .panel {
   display: none;
 }
