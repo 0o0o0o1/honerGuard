@@ -101,8 +101,8 @@ function upgradeCost(item, currentLevel) {
 
 // 보급: 소모품은 살 때마다 바로 체력을 채워요
 const CONSUMABLES = [
-  { id: "dumpling", icon: "dumpling", name: "PX 냉동만두", price: 30, stamina: 15 },
-  { id: "ration",   icon: "ration", name: "전투식량",    price: 50, stamina: 30 }
+  { id: "dumpling", icon: "dumpling", name: "PX 냉동만두", price: 30, stamina: 15, dailyLimit: 5 },
+  { id: "ration",   icon: "ration", name: "전투식량",    price: 50, stamina: 30, dailyLimit: 3 }
 ];
 
 // 일일 임무 (매일 0시에 초기화)
@@ -170,7 +170,7 @@ function yesterdayKey() {
 }
 
 function newDaily() {
-  return { date: dateKey(), progress: { train: 0, event: 0, success: 0, stretch: 0 }, claimed: {} };
+  return { date: dateKey(), progress: { train: 0, event: 0, success: 0, stretch: 0 }, claimed: {}, bought: {} };
 }
 
 
@@ -316,6 +316,9 @@ function cleanState(raw) {
         if (d.claimed[id]) s.daily.claimed[id] = true;
       });
     }
+    CONSUMABLES.forEach(c => {
+      s.daily.bought[c.id] = int(d.bought && d.bought[c.id], 0);
+    });
   }
 
   return s;
@@ -616,6 +619,12 @@ function checkDailyReset() {
   return false;
 }
 
+// 오늘 이 소모품을 몇 번 샀는지
+function boughtToday(id) {
+  checkDailyReset();
+  return (state.daily.bought && state.daily.bought[id]) || 0;
+}
+
 function trackDaily(kind) {
   checkDailyReset();
   state.daily.progress[kind]++;
@@ -833,6 +842,11 @@ function buyConsumable(id) {
 
   regenStamina();
 
+  if (boughtToday(id) >= c.dailyLimit) {
+    toast(`${c.name}은(는) 하루 ${c.dailyLimit}번까지만 살 수 있어요`);
+    return;
+  }
+
   if (state.stamina >= maxStamina()) {
     toast("체력이 이미 가득 찼어요");
     return;
@@ -844,6 +858,8 @@ function buyConsumable(id) {
   }
 
   state.points -= c.price;
+  if (!state.daily.bought) state.daily.bought = {};
+  state.daily.bought[c.id] = boughtToday(c.id) + 1;
   state.stamina = Math.min(maxStamina(), state.stamina + c.stamina);
   if (state.stamina >= maxStamina()) state.lastRegen = Date.now();
 
@@ -1250,16 +1266,19 @@ function renderShop() {
 
   html += `<div class="section-title">PX (바로 체력 회복)</div>`;
 
-  html += CONSUMABLES.map(c => `
+  html += CONSUMABLES.map(c => {
+    const left = c.dailyLimit - boughtToday(c.id);
+    return `
     <div class="action">
       <div class="icon">${icon(c.icon, 30)}</div>
       <div class="info">
         <div class="title">${c.name}</div>
-        <div class="desc">체력 +${c.stamina}</div>
+        <div class="desc">체력 +${c.stamina} · 오늘 ${left} / ${c.dailyLimit}번 남음</div>
       </div>
-      <button class="btn" data-consume="${c.id}" ${state.points < c.price ? "disabled" : ""}>${c.price}점</button>
+      <button class="btn" data-consume="${c.id}" ${state.points < c.price || left <= 0 ? "disabled" : ""}>${left <= 0 ? "매진" : c.price + "점"}</button>
     </div>
-  `).join("");
+  `;
+  }).join("");
 
   document.getElementById("panel-shop").innerHTML = html;
 }
