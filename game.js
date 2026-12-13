@@ -17,8 +17,8 @@ const MAX_ITEM_LEVEL = 10;         // 장비 최대 강화 단계
 // 계급: 레벨 범위, 계급장 줄 수, 다음 계급으로 가기 위한 진급 심사 조건
 const RANKS = [
   { name: "이병", from: 1,  to: 5,  bars: 1, exam: { drill: 15, spirit: 10, success: 3 } },
-  { name: "일병", from: 6,  to: 10, bars: 2, exam: { drill: 40, spirit: 25, success: 15, spinBest: 6 } },
-  { name: "상병", from: 11, to: 20, bars: 3, exam: { drill: 90, spirit: 60, success: 50, spinBest: 8 } },
+  { name: "일병", from: 6,  to: 10, bars: 2, exam: { drill: 40, spirit: 25, success: 15, spinBest: 5 } },
+  { name: "상병", from: 11, to: 20, bars: 3, exam: { drill: 90, spirit: 60, success: 50, spinBest: 7 } },
   { name: "병장", from: 21, to: 30, bars: 4, exam: null }
 ];
 
@@ -52,13 +52,6 @@ const TRAININGS = [
     cost: 10, gain: { spirit: 1 }
   }
 ];
-
-// 총 돌리기 미니게임
-const SPIN = {
-  unlockLevel: 6,      // 일병부터
-  cost: 15,
-  rounds: 5
-};
 
 // 행사: diff(난이도)가 행사력보다 높을수록 실패하기 쉬워요
 const EVENTS = [
@@ -113,6 +106,9 @@ const MEDALS = [
   { id: "rank2",       icon: "medalBronze", name: "일병 진급",        desc: "일병 달성",            points: 100,  check: s => s.stats.bestLevel >= 6 },
   { id: "rank3",       icon: "medalSilver", name: "상병 진급",        desc: "상병 달성",            points: 300,  check: s => s.stats.bestLevel >= 11 },
   { id: "rank4",       icon: "medalGold", name: "병장 진급",        desc: "병장 달성",            points: 600,  check: s => s.stats.bestLevel >= 21 },
+  { id: "stretch20",   icon: "medalSilver", name: "근무 요령",        desc: "몰래 스트레칭 20회 성공",  points: 400,  check: s => s.stats.stretchWins >= 20 },
+  { id: "stretch_p10", icon: "medalGold",   name: "투명 인간",        desc: "한 번도 안 걸리고 10회",   points: 800,  check: s => s.stats.stretchPerfect >= 10 },
+  { id: "toss18",      icon: "medalGold",   name: "던져잡기 달인",     desc: "던져잡기 18점 이상",       points: 1000, check: s => s.stats.tossBest >= 18 },
   { id: "upgrade5",    icon: "medalSilver", name: "장비 관리병",      desc: "장비 하나를 +5 강화",    points: 400,  check: s => Object.values(s.items).some(lv => lv >= 5) },
   { id: "upgrade10",   icon: "medalGold", name: "광택의 달인",      desc: "장비 하나를 +10 강화",   points: 1500, check: s => Object.values(s.items).some(lv => lv >= 10) },
   { id: "attend7",     icon: "medalBronze", name: "개근",            desc: "일일 점호 7일 연속",     points: 300,  check: s => s.attendance.best >= 7 },
@@ -155,7 +151,7 @@ function yesterdayKey() {
 }
 
 function newDaily() {
-  return { date: dateKey(), progress: { train: 0, event: 0, success: 0 }, claimed: {} };
+  return { date: dateKey(), progress: { train: 0, event: 0, success: 0, stretch: 0 }, claimed: {} };
 }
 
 
@@ -187,6 +183,11 @@ function newState(name = "", discharges = 0) {
       trainings: 0,
       spins: 0,
       spinBest: 0,
+      stretchWins: 0,
+      stretchPerfect: 0,
+      tosses: 0,
+      tossBest: 0,
+      tossDrops: 0,
       events: 0,
       success: 0,
       great: 0,
@@ -809,150 +810,6 @@ function buyConsumable(id) {
 
 
 // ==================================================
-// 미니게임: 총 돌리기
-// 게이지가 왔다 갔다 할 때 초록 칸 안에서 누르면 성공, 금색 칸이면 완벽!
-// ==================================================
-
-function startSpin() {
-  if (state.level < SPIN.unlockLevel) return;
-  if (!useStamina(SPIN.cost)) return;
-
-  save();
-  render();
-
-  let round = 0;
-  let hits = 0;
-  let perfects = 0;
-  let pos = 0;           // 0 ~ 100
-  let dir = 1;
-  let speed = 0;
-  let zone = null;
-  let running = false;
-  let frameId = null;
-  let lastTime = 0;
-
-  showModal(`
-    <h2>총 돌리기</h2>
-    <div class="spin-round" id="spin-round"></div>
-    <div class="spin-rifle" id="spin-rifle">${rifleSvg(72)}</div>
-    <div class="spin-track" id="spin-track">
-      <div class="spin-zone" id="spin-zone"></div>
-      <div class="spin-zone perfect" id="spin-perfect"></div>
-      <div class="spin-marker" id="spin-marker"></div>
-    </div>
-    <div class="spin-msg" id="spin-msg">초록 칸에서 누르세요!</div>
-    <button class="btn spin-btn" id="spin-btn">돌려!</button>
-  `, null, { closeOnBackground: false });
-
-  const $ = id => document.getElementById(id);
-
-  function nextRound() {
-    round++;
-    // 라운드가 갈수록 칸이 좁아지고 빨라진다
-    const width = Math.max(10, 26 - round * 3);
-    const start = 5 + Math.random() * (90 - width);
-    zone = { start, end: start + width, pStart: start + width * 0.35, pEnd: start + width * 0.65 };
-    speed = 70 + round * 18 + state.level * 1.5;   // 1초에 움직이는 칸 수(%)
-    pos = 0;
-    dir = 1;
-
-    $("spin-round").textContent = `${round} / ${SPIN.rounds} 회차`;
-    $("spin-zone").style.left = zone.start + "%";
-    $("spin-zone").style.width = (zone.end - zone.start) + "%";
-    $("spin-perfect").style.left = zone.pStart + "%";
-    $("spin-perfect").style.width = (zone.pEnd - zone.pStart) + "%";
-
-    running = true;
-    lastTime = performance.now();
-    frameId = requestAnimationFrame(tick);
-  }
-
-  function tick(time) {
-    const marker = $("spin-marker");
-    if (!running || !marker) {   // 팝업이 닫혔으면 멈춘다
-      running = false;
-      return;
-    }
-    const dt = (time - lastTime) / 1000;
-    lastTime = time;
-
-    pos += dir * speed * dt;
-    if (pos >= 100) { pos = 100; dir = -1; }
-    if (pos <= 0)   { pos = 0;   dir = 1; }
-
-    marker.style.left = pos + "%";
-    frameId = requestAnimationFrame(tick);
-  }
-
-  function press() {
-    if (!running) return;
-    running = false;
-    cancelAnimationFrame(frameId);
-
-    const msg = $("spin-msg");
-    const rifle = $("spin-rifle");
-
-    if (pos >= zone.pStart && pos <= zone.pEnd) {
-      hits++;
-      perfects++;
-      msg.textContent = "완벽! 착!";
-      msg.className = "spin-msg perfect";
-    } else if (pos >= zone.start && pos <= zone.end) {
-      hits++;
-      msg.textContent = "성공!";
-      msg.className = "spin-msg good";
-    } else {
-      msg.textContent = "놓쳤다…";
-      msg.className = "spin-msg miss";
-    }
-
-    if (msg.className !== "spin-msg miss") {
-      rifle.classList.remove("spin");
-      void rifle.offsetWidth;          // 애니메이션 다시 시작
-      rifle.classList.add("spin");
-    }
-
-    setTimeout(() => {
-      if (!$("spin-btn")) return;      // 팝업이 닫혔으면 멈춘다
-      if (round >= SPIN.rounds) finish();
-      else nextRound();
-    }, 700);
-  }
-
-  function finish() {
-    const score = hits + perfects;     // 완벽은 2점, 성공은 1점 (최대 10점)
-    const xp = addXp(score * (6 + state.level));
-    const drillGain = Math.floor(hits / 2);
-    const spiritGain = perfects === SPIN.rounds ? 2 : 0;
-
-    state.drill += drillGain;
-    state.spirit += spiritGain;
-    state.stats.spins++;
-    state.stats.spinBest = Math.max(state.stats.spinBest, score);
-    trackDaily("train");               // 총 돌리기도 훈련 1회로 쳐요
-
-    save();
-    render();
-
-    const gains = [`경험치 +${xp}`];
-    if (drillGain) gains.push(`제식 +${drillGain}`);
-    if (spiritGain) gains.push(`정신력 +${spiritGain}`);
-
-    showModal(`
-      <div class="big">${icon(score >= 8 ? "medalGold" : score >= 5 ? "medalSilver" : "medalBronze", 64)}</div>
-      <h2>${score}점 / ${SPIN.rounds * 2}점</h2>
-      <p>성공 ${hits}번 · 완벽 ${perfects}번</p>
-      <p class="reward">${gains.join(" · ")}</p>
-      <div class="modal-buttons"><button class="btn" data-close>확인</button></div>
-    `, showPendingLevelUp);
-  }
-
-  $("spin-btn").addEventListener("click", press);
-  nextRound();
-}
-
-
-// ==================================================
 // 전역 (최고 레벨에서 처음부터 다시, 대신 경험치 보너스)
 // ==================================================
 
@@ -1192,8 +1049,6 @@ function renderExamCard() {
 }
 
 function renderTrain() {
-  const spinLocked = state.level < SPIN.unlockLevel;
-
   let html = renderExamCard();
 
   html += `<div class="section-title">기본 훈련 · 체력 10 · 경험치 +${10 + state.level * 2}</div>`;
@@ -1209,21 +1064,7 @@ function renderTrain() {
     </div>
   `).join("");
 
-  html += `
-    <div class="section-title">특별 훈련</div>
-    <div class="action ${spinLocked ? "locked" : ""}">
-      <div class="icon">${rifleSvg(30)}</div>
-      <div class="info">
-        <div class="title">총 돌리기 ${spinLocked ? icon("lock", 14) : ""}</div>
-        <div class="desc">
-          ${spinLocked
-            ? `${rankLabel(SPIN.unlockLevel)}부터 해금`
-            : `타이밍 맞춰 탭! 체력 ${SPIN.cost} · 최고 ${state.stats.spinBest}점`}
-        </div>
-      </div>
-      <button class="btn" data-spin ${spinLocked || state.stamina < SPIN.cost ? "disabled" : ""}>시작</button>
-    </div>
-  `;
+  html += renderMinigames();     // minigames.js
 
   document.getElementById("panel-train").innerHTML = html;
 }
@@ -1395,7 +1236,10 @@ function renderRecord() {
       ${box("calendar", "복무일", days + "일째")}
       ${box("beret", "전역 횟수", state.discharges + "회" + (bonus ? ` (+${bonus}%)` : ""))}
       ${box("dumbbell", "훈련", fmt(s.trainings) + "회")}
-      ${box("rifle", "총 돌리기 최고", s.spinBest + "점")}
+      ${box("rifle", "총 돌리기 최고", s.spinBest + " / 10점")}
+      ${box("toss", "던져잡기 최고", s.tossBest + " / 20점")}
+      ${box("stretch", "몰래 스트레칭", fmt(s.stretchWins) + "회 성공")}
+      ${box("fail", "떨어뜨린 총", fmt(s.tossDrops) + "번")}
       ${box("pennant", "행사 출동", fmt(s.events) + "회")}
       ${box("check", "행사 성공률", successRate)}
       ${box("star", "대성공", fmt(s.great) + "회")}
@@ -1553,7 +1397,7 @@ document.querySelector(".container").addEventListener("click", e => {
   else if (d.daily) claimDaily(d.daily);
   else if (d.medal) claimMedal(d.medal);
   else if ("exam" in d) takeExam();
-  else if ("spin" in d) startSpin();
+  else if (d.game) startMinigame(d.game);
   else if ("discharge" in d) discharge();
   else if ("export" in d) showExportCode();
   else if ("import" in d) showImportCode();

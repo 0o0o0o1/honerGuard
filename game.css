@@ -661,3 +661,174 @@ a.btn {
   justify-content: center;
   text-decoration: none;
 }
+
+/* ===== 꾹 누르기 버튼 (미니게임 공통) ===== */
+.hold-btn {
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.hold-btn.pressed {
+  transform: scale(0.96);
+  filter: brightness(1.15);
+}
+
+/* ===== 몰래 스트레칭 ===== */
+.stretch-hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  font-weight: bold;
+}
+
+.stretch-hud i {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #333;
+  color: #777;
+  font-style: normal;
+  font-size: 11px;
+}
+
+.stretch-hud i.on {
+  background: #b33;
+  color: #fff;
+}
+
+.stretch-stage {
+  position: relative;
+  height: 270px;
+  margin: 8px 0;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(#2b3a24 0 55%, #5a4a32 55% 100%);
+}
+
+.stretch-stage .officer {
+  position: absolute;
+  top: 6px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.stretch-stage .guard {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.stretch-stage .guard.caught {
+  animation: shake 0.4s;
+}
+
+@keyframes shake {
+  20%, 60% { transform: translateX(calc(-50% - 6px)); }
+  40%, 80% { transform: translateX(calc(-50% + 6px)); }
+}
+
+.stretch-stage .bubble {
+  position: absolute;
+  top: 14px;
+  left: calc(50% + 42px);
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: #fff;
+  color: #111;
+  font-weight: bold;
+  font-size: 14px;
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+
+.stretch-stage .bubble.show {
+  opacity: 1;
+}
+
+/* ===== 던져잡기 ===== */
+.toss-wrap {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.toss-stage {
+  position: relative;
+  flex: 1;
+  height: 300px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: linear-gradient(#1d2a3a, #2b3a24 85%, #5a4a32 85%);
+}
+
+.toss-target {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 2px dashed #d4a017;
+}
+
+.toss-target span {
+  position: absolute;
+  left: 6px;
+  top: -18px;
+  font-size: 11px;
+  color: #d4a017;
+}
+
+.toss-catch {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgba(63, 185, 80, 0.18);
+  border-top: 1px solid rgba(63, 185, 80, 0.6);
+  border-bottom: 1px solid rgba(63, 185, 80, 0.6);
+}
+
+.toss-rifle {
+  position: absolute;
+  left: 50%;
+  width: 64px;
+  height: 64px;
+  z-index: 2;
+}
+
+.toss-guard {
+  position: absolute;
+  bottom: -20px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.toss-power {
+  position: relative;
+  width: 22px;
+  height: 200px;       /* 무대의 손 높이(235px)부터 위로 200px과 같은 높이 */
+  margin-top: 35px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #333;
+}
+
+.toss-power > div {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: #d4a017;
+}
+
+.toss-power i {
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  height: 3px;
+  background: #fff;
+  box-shadow: 0 0 4px #fff;
+}
