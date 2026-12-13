@@ -1,0 +1,20 @@
+{
+  "name": "의장대군가",
+  "short_name": "의장대",
+  "description": "의장대 군가 가사와 게임 「의장대 키우기」",
+  "lang": "ko",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#000000",
+  "theme_color": "#111111",
+  "icons": [
+    {
+      "src": "tiger-logo.png",
+      "sizes": "1024x1024",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

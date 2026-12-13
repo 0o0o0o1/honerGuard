@@ -1,0 +1,133 @@
+/* "홈 화면에 추가" 버튼과 안내 창 (군가, 게임 화면 공통) */
+
+.install-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 9px;
+  background: transparent;
+  border: 1px dashed #d4a017;
+  border-radius: 10px;
+  color: #d4a017;
+  font: inherit;
+  font-size: 14px;
+  font-weight: bold;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.install-btn:active {
+  background: rgba(212, 160, 23, 0.12);
+}
+
+.install-guide-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.8);
+  touch-action: manipulation;
+}
+
+.install-guide-bg.show {
+  display: flex;
+}
+
+/* 아이폰은 공유 버튼이 아래에 있어서 안내 창을 위쪽에 */
+.install-guide-bg.ios {
+  align-items: flex-start;
+}
+
+.install-guide {
+  width: 100%;
+  max-width: 380px;
+  padding: 20px;
+  background: #1e1e1e;
+  border: 1px solid #444;
+  border-radius: 16px;
+  color: #fff;
+  font-family: sans-serif;
+  text-align: left;
+}
+
+.install-guide h2 {
+  margin: 6px 0 10px;
+  text-align: center;
+  font-size: 20px;
+}
+
+.install-guide p {
+  color: #ccc;
+  line-height: 1.5;
+}
+
+.install-guide ol {
+  margin: 10px 0;
+  padding-left: 22px;
+  line-height: 1.7;
+}
+
+.install-guide li {
+  margin-bottom: 6px;
+}
+
+.install-guide small {
+  color: #999;
+}
+
+.install-guide b {
+  color: #d4a017;
+}
+
+.install-logo {
+  display: block;
+  width: 64px;
+  height: 64px;
+  margin: 0 auto;
+  border-radius: 14px;
+}
+
+.inline-ico {
+  vertical-align: -3px;
+}
+
+.install-arrow {
+  margin-top: 6px;
+  text-align: center;
+  color: #0a84ff;
+  font-weight: bold;
+  animation: install-bounce 1s ease-in-out infinite;
+}
+
+@keyframes install-bounce {
+  50% { transform: translateY(5px); }
+}
+
+.install-guide button {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px;
+  border: none;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: bold;
+  cursor: pointer;
+}
+
+.install-guide-close {
+  background: #d4a017;
+  color: #111;
+}
+
+.install-guide-copy {
+  background: #333;
+  color: #fff;
+  word-break: break-all;
+}
