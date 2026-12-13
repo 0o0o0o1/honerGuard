@@ -23,3 +23,13 @@
   background: #d4a017;
   color: #111;
 }
+
+/* 하단 비공식 안내 문구 */
+.fan-note {
+  margin: 28px 0 12px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #777;
+  word-break: keep-all;
+}
