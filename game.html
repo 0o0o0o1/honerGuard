@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>의장대 키우기</title>
+
+  <link rel="icon" type="image/png" href="tiger-logo.png">
+  <link rel="apple-touch-icon" href="tiger-logo.png">
+
+  <link rel="stylesheet" href="nav.css">
+  <link rel="stylesheet" href="game.css">
+</head>
+
+<body>
+
+  <div class="container">
+
+    <!-- 상단 메뉴: 군가 / 게임 -->
+    <nav class="main-nav">
+      <a href="index.html">군가</a>
+      <a href="game.html" class="active">게임</a>
+    </nav>
+
+    <h1>의장대 키우기</h1>
+
+    <!-- ===== 내 상태 ===== -->
+    <section class="card status">
+      <div class="status-top">
+        <div class="insignia" id="insignia"></div>
+        <div class="who">
+          <div class="rank-name"><span id="rank">이병</span> <span id="name"></span></div>
+          <div class="sub">Lv.<span id="level">1</span> · 포상점수 <span id="points">0</span>점</div>
+        </div>
+      </div>
+
+      <div class="bar-label"><span>경험치</span><span id="xp-text">0 / 80</span></div>
+      <div class="bar"><div class="bar-fill xp" id="xp-bar"></div></div>
+
+      <div class="bar-label"><span>💪 체력</span><span id="stamina-text">100 / 100</span></div>
+      <div class="bar"><div class="bar-fill stamina" id="stamina-bar"></div></div>
+      <div class="regen" id="regen-text"></div>
+
+      <div class="stats">
+        <div><span class="stat-label">🎖️ 제식</span><b id="stat-drill">0</b></div>
+        <div><span class="stat-label">🔥 정신력</span><b id="stat-spirit">0</b></div>
+        <div><span class="stat-label">⚔️ 행사력</span><b id="stat-power">0</b></div>
+      </div>
+    </section>
+
+    <!-- ===== 하단 탭 ===== -->
+    <div class="game-tabs">
+      <button class="gtab active" data-panel="train">훈련</button>
+      <button class="gtab" data-panel="event">행사</button>
+      <button class="gtab" data-panel="shop">보급</button>
+      <button class="gtab" data-panel="record">기록</button>
+    </div>
+
+    <section class="panel active" id="panel-train"></section>
+    <section class="panel" id="panel-event"></section>
+    <section class="panel" id="panel-shop"></section>
+    <section class="panel" id="panel-record"></section>
+
+  </div>
+
+  <!-- 팝업 (결과, 진급, 이름 입력 등) -->
+  <div class="modal-bg" id="modal-bg">
+    <div class="modal" id="modal"></div>
+  </div>
+
+  <!-- 짧은 알림 -->
+  <div class="toast" id="toast"></div>
+
+  <script src="game-save.js"></script>
+  <script src="game.js"></script>
+
+</body>
+</html>

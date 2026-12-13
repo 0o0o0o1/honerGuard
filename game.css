@@ -1,0 +1,454 @@
+/* ==================================================
+   의장대 키우기 - 스타일
+   군가 화면(song.css)과 같은 어두운 색감 + 금색 포인트
+   ================================================== */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: #111;
+  color: #fff;
+  font-family: sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.container {
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 16px;
+}
+
+h1 {
+  text-align: center;
+  margin: 12px 0 16px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+.card {
+  background: #1e1e1e;
+  border: 1px solid #333;
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+
+/* ===== 내 상태 ===== */
+.status-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.insignia {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 10px;
+  background: #2b3a24;
+  border: 2px solid #4b5f3f;
+  border-radius: 8px;
+}
+
+.insignia span {
+  display: block;
+  height: 5px;
+  background: #e9e4d0;
+  border-radius: 2px;
+}
+
+.insignia.discharged {
+  align-items: center;
+  font-size: 26px;
+  padding: 0;
+}
+
+.rank-name {
+  font-size: 20px;
+  font-weight: bold;
+}
+
+.sub {
+  color: #aaa;
+  font-size: 14px;
+  margin-top: 2px;
+}
+
+.bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: #ccc;
+  margin: 8px 0 4px;
+}
+
+.bar {
+  height: 12px;
+  background: #333;
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.bar-fill {
+  height: 100%;
+  width: 0;
+  transition: width 0.3s ease;
+}
+
+.bar-fill.xp {
+  background: #d4a017;
+}
+
+.bar-fill.stamina {
+  background: #3fb950;
+}
+
+.regen {
+  font-size: 12px;
+  color: #888;
+  margin-top: 4px;
+  min-height: 15px;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.stats > div {
+  background: #161616;
+  border-radius: 8px;
+  padding: 8px;
+  text-align: center;
+}
+
+.stat-label {
+  display: block;
+  font-size: 12px;
+  color: #aaa;
+  margin-bottom: 2px;
+}
+
+/* ===== 탭 ===== */
+.game-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.gtab {
+  flex: 1;
+  padding: 11px 0;
+  background: #1e1e1e;
+  border: 1px solid #333;
+  border-radius: 10px;
+  color: #fff;
+  font-weight: bold;
+}
+
+.gtab.active {
+  background: #fff;
+  color: #111;
+}
+
+.panel {
+  display: none;
+}
+
+.panel.active {
+  display: block;
+}
+
+.section-title {
+  font-size: 14px;
+  color: #aaa;
+  margin: 16px 0 8px;
+}
+
+/* ===== 행동 카드 (훈련, 행사, 보급 공통) ===== */
+.action {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #1e1e1e;
+  border: 1px solid #333;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 8px;
+}
+
+.action .icon {
+  font-size: 26px;
+  width: 34px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.action .info {
+  flex: 1;
+  min-width: 0;
+}
+
+.action .title {
+  font-weight: bold;
+}
+
+.action .desc {
+  font-size: 12px;
+  color: #aaa;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+.action.locked {
+  opacity: 0.45;
+}
+
+.btn {
+  flex-shrink: 0;
+  min-width: 64px;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 10px;
+  background: #d4a017;
+  color: #111;
+  font-weight: bold;
+}
+
+.btn:active {
+  transform: scale(0.96);
+}
+
+.btn:disabled {
+  background: #444;
+  color: #888;
+  transform: none;
+}
+
+.btn.gray {
+  background: #333;
+  color: #fff;
+}
+
+.btn.red {
+  background: #b33;
+  color: #fff;
+}
+
+.btn.wide {
+  width: 100%;
+  margin-top: 8px;
+}
+
+.chance {
+  color: #00ffcc;
+}
+
+/* ===== 기록 ===== */
+.records {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.records > div {
+  background: #1e1e1e;
+  border: 1px solid #333;
+  border-radius: 10px;
+  padding: 10px;
+}
+
+.records .stat-label {
+  text-align: left;
+}
+
+textarea {
+  width: 100%;
+  min-height: 80px;
+  padding: 10px;
+  background: #111;
+  color: #fff;
+  border: 1px solid #444;
+  border-radius: 8px;
+  font-family: monospace;
+  font-size: 12px;
+  word-break: break-all;
+  resize: vertical;
+}
+
+input[type="text"] {
+  width: 100%;
+  padding: 12px;
+  background: #111;
+  color: #fff;
+  border: 1px solid #444;
+  border-radius: 8px;
+  font-size: 16px;
+}
+
+.help {
+  font-size: 12px;
+  color: #888;
+  line-height: 1.5;
+  margin: 6px 0;
+}
+
+/* ===== 팝업 ===== */
+.modal-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.75);
+}
+
+.modal-bg.show {
+  display: flex;
+}
+
+.modal {
+  width: 100%;
+  max-width: 380px;
+  background: #1e1e1e;
+  border: 1px solid #444;
+  border-radius: 16px;
+  padding: 20px;
+  text-align: center;
+}
+
+.modal h2 {
+  margin: 4px 0 10px;
+}
+
+.modal .big {
+  font-size: 48px;
+}
+
+.modal p {
+  color: #ccc;
+  line-height: 1.5;
+  margin: 8px 0;
+}
+
+.modal .reward {
+  color: #d4a017;
+  font-weight: bold;
+}
+
+.modal-buttons {
+  display: flex;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.modal-buttons .btn {
+  flex: 1;
+}
+
+/* ===== 총 돌리기 미니게임 ===== */
+.spin-round {
+  color: #aaa;
+  font-size: 14px;
+}
+
+.spin-rifle {
+  font-size: 54px;
+  margin: 10px 0;
+  display: inline-block;
+}
+
+.spin-rifle.spin {
+  animation: spin 0.45s ease-out;
+}
+
+@keyframes spin {
+  from { transform: rotate(0); }
+  to   { transform: rotate(360deg); }
+}
+
+.spin-track {
+  position: relative;
+  height: 34px;
+  background: #333;
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 12px 0;
+}
+
+.spin-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: rgba(63, 185, 80, 0.55);
+  border-left: 2px solid #3fb950;
+  border-right: 2px solid #3fb950;
+}
+
+.spin-zone.perfect {
+  background: rgba(212, 160, 23, 0.85);
+  border: none;
+}
+
+.spin-marker {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 4px;
+  margin-left: -2px;
+  background: #fff;
+  box-shadow: 0 0 6px #fff;
+}
+
+.spin-msg {
+  min-height: 22px;
+  font-weight: bold;
+}
+
+.spin-msg.good { color: #3fb950; }
+.spin-msg.perfect { color: #d4a017; }
+.spin-msg.miss { color: #f66; }
+
+.spin-btn {
+  width: 100%;
+  padding: 18px;
+  font-size: 20px;
+}
+
+/* ===== 짧은 알림 ===== */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 200;
+  transform: translateX(-50%) translateY(20px);
+  max-width: 90%;
+  padding: 10px 16px;
+  background: #333;
+  color: #fff;
+  border-radius: 20px;
+  font-size: 14px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s, transform 0.25s;
+}
+
+.toast.show {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}

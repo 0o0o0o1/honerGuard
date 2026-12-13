@@ -1,0 +1,25 @@
+/* 군가 / 게임 화면을 오가는 상단 메뉴 (index.html, game.html 공통) */
+.main-nav {
+  display: flex;
+  gap: 6px;
+  padding: 4px;
+  margin-bottom: 8px;
+  background: #1e1e1e;
+  border: 1px solid #333;
+  border-radius: 12px;
+}
+
+.main-nav a {
+  flex: 1;
+  padding: 10px;
+  text-align: center;
+  border-radius: 9px;
+  color: #aaa;
+  font-weight: bold;
+  text-decoration: none;
+}
+
+.main-nav a.active {
+  background: #d4a017;
+  color: #111;
+}
