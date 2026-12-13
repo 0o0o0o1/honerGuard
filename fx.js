@@ -144,8 +144,8 @@ const FX = (() => {
   // ---------- 소리 켜기/끄기 버튼 ----------
   function soundIcon() {
     return soundOn
-      ? `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12"/></svg>`
-      : `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6"/></svg>`;
+      ? `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>`
+      : `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor"/><path d="M16 9.5l5 5M21 9.5l-5 5"/></svg>`;
   }
 
   function addSoundButton() {
@@ -153,7 +153,7 @@ const FX = (() => {
     btn.className = "sound-toggle";
     btn.type = "button";
     const update = () => {
-      btn.innerHTML = soundIcon();
+      btn.innerHTML = `${soundIcon()}<span>${soundOn ? "ON" : "OFF"}</span>`;
       btn.setAttribute("aria-label", soundOn ? "소리 끄기" : "소리 켜기");
       btn.classList.toggle("off", !soundOn);
     };
@@ -165,10 +165,9 @@ const FX = (() => {
       if (soundOn) play("buy");
     });
     update();
-    const title = document.querySelector(".container h1");
-    if (title) {
-      title.classList.add("has-sound-toggle");
-      title.appendChild(btn);
+    const top = document.querySelector(".status-top");
+    if (top) {
+      top.appendChild(btn);
     } else {
       document.body.appendChild(btn);
     }
