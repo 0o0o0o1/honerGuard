@@ -12,6 +12,9 @@ const MAX_LEVEL = 18;              // 이병 3 + 일병 6 + 상병 6 + 병장 3 
 const BASE_STAMINA = 100;
 const REGEN_SECONDS = 20;          // 체력 1 회복에 걸리는 시간(초)
 const DISCHARGE_XP_BONUS = 0.1;    // 전역 1번마다 경험치 +10%
+// 게임을 고칠 때마다 이 날짜를 바꿔 주세요 (기록 탭 맨 아래에 표시)
+const LAST_UPDATED = "2026.12.13";
+
 const MAX_ITEM_LEVEL = 10;         // 장비 최대 강화 단계
 
 // 계급: 레벨 범위, 계급장 줄 수, 다음 계급으로 가기 위한 진급 심사 조건
@@ -1358,6 +1361,8 @@ function renderRecord() {
       <button class="btn wide red" data-reset>처음부터 다시 하기</button>
     </div>
   `;
+
+  html += `<p class="updated-note">마지막 업데이트 ${LAST_UPDATED}</p>`;
 
   document.getElementById("panel-record").innerHTML = html;
 }
