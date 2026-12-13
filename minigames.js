@@ -14,7 +14,7 @@
 // ==================================================
 
 const STRETCH = {
-  unlockLevel: 3,       // 이병 3호봉부터
+  unlockLevel: 2,       // 이병 2호봉부터
   dailyLimit: 5,        // 하루 5번까지 (체력을 안 써요)
   timeLimit: 20,        // 제한 시간(초)
   fillPerSec: 15,       // 누르고 있을 때 1초에 차는 스트레칭 게이지(%)
@@ -22,13 +22,13 @@ const STRETCH = {
 };
 
 const SPIN = {
-  unlockLevel: 6,       // 일병 1호봉부터
+  unlockLevel: 4,       // 일병 1호봉부터
   cost: 15,
   rounds: 5
 };
 
 const TOSS = {
-  unlockLevel: 11,      // 상병 1호봉부터
+  unlockLevel: 10,      // 상병 1호봉부터
   cost: 20,
   rounds: 5
 };
@@ -345,7 +345,7 @@ function startStretch() {
       state.spirit += spirit;
       state.stats.stretchWins++;
       if (perfect) state.stats.stretchPerfect++;
-      const xp = addXp(8 + state.level);
+      const xp = addXp(10 + state.level * 3);
       iconName = perfect ? "star" : "check";
       title = perfect ? "완벽한 은폐!" : "스트레칭 성공";
       text = perfect ? "간부는 아무것도 눈치채지 못했어요." : "몇 번 걸릴 뻔했지만 몸이 한결 가벼워졌어요.";
@@ -438,7 +438,7 @@ function startSpin() {
     const width = Math.max(7, 18 - round * 2);
     const start = 5 + Math.random() * (90 - width);
     zone = { start, end: start + width };
-    speed = 95 + round * 25 + state.level * 2;     // 1초에 움직이는 칸 수(%)
+    speed = 95 + round * 25 + state.level * 3;     // 1초에 움직이는 칸 수(%)
     zoneSpeed = round >= 3 ? (round - 2) * 14 : 0;  // 3회차부터 칸이 움직임
     zoneDir = Math.random() < 0.5 ? 1 : -1;
     dir = Math.random() < 0.5 ? 1 : -1;
@@ -515,7 +515,7 @@ function startSpin() {
 
   function finish() {
     const score = hits + perfects;     // 완벽은 2점, 성공은 1점 (최대 10점)
-    const xp = addXp(score * (6 + state.level));
+    const xp = addXp(score * (6 + state.level * 2));
     const drillGain = Math.floor(hits / 2) + (score >= 8 ? 1 : 0);
     const spiritGain = perfects === SPIN.rounds ? 3 : 0;
 
@@ -728,7 +728,7 @@ function startToss() {
 
   function finish() {
     unbind();
-    const xp = addXp(total * (3 + state.level));
+    const xp = addXp(total * (3 + state.level * 2));
     const drillGain = Math.floor(total / 4);
     const spiritGain = total >= 16 ? 2 : 0;
 

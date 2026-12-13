@@ -8,18 +8,19 @@
 // 게임 데이터
 // ==================================================
 
-const MAX_LEVEL = 30;
+const MAX_LEVEL = 18;              // 이병 3 + 일병 6 + 상병 6 + 병장 3 = 18호봉
 const BASE_STAMINA = 100;
 const REGEN_SECONDS = 20;          // 체력 1 회복에 걸리는 시간(초)
 const DISCHARGE_XP_BONUS = 0.1;    // 전역 1번마다 경험치 +10%
 const MAX_ITEM_LEVEL = 10;         // 장비 최대 강화 단계
 
 // 계급: 레벨 범위, 계급장 줄 수, 다음 계급으로 가기 위한 진급 심사 조건
+// 실제 호봉 체계: 이병 1~3호봉, 일병 1~6호봉, 상병 1~6호봉, 병장 1~3호봉
 const RANKS = [
-  { name: "이병", from: 1,  to: 5,  bars: 1, exam: { drill: 15, spirit: 10, success: 3 } },
-  { name: "일병", from: 6,  to: 10, bars: 2, exam: { drill: 40, spirit: 25, success: 15, spinBest: 5 } },
-  { name: "상병", from: 11, to: 20, bars: 3, exam: { drill: 90, spirit: 60, success: 50, spinBest: 7 } },
-  { name: "병장", from: 21, to: 30, bars: 4, exam: null }
+  { name: "이병", from: 1,  to: 3,  bars: 1, exam: { drill: 15, spirit: 10, success: 3 } },
+  { name: "일병", from: 4,  to: 9,  bars: 2, exam: { drill: 45, spirit: 30, success: 20, spinBest: 5 } },
+  { name: "상병", from: 10, to: 15, bars: 3, exam: { drill: 100, spirit: 65, success: 60, spinBest: 7 } },
+  { name: "병장", from: 16, to: 18, bars: 4, exam: null }
 ];
 
 const EXAM_NAMES = {
@@ -29,9 +30,26 @@ const EXAM_NAMES = {
   spinBest: "총 돌리기 최고점"
 };
 
-// 다음 레벨까지 필요한 경험치 (레벨이 오를수록 빠르게 늘어나요)
+// 다음 호봉까지 필요한 경험치 (레벨 = 이병 1호봉부터 센 순서)
+// 숫자를 바꾸면 그 호봉에 걸리는 시간이 바뀌어요.
+const XP_TABLE = {
+  // 이병 (빠르게 적응)          합계 1,350
+  1: 200,   2: 450,   3: 700,
+  // 일병                         합계 8,750
+  4: 900,   5: 1100,  6: 1300,  7: 1550,  8: 1800,  9: 2100,
+  // 상병 (가장 오래 머무는 구간)  합계 24,500
+  10: 2600, 11: 3100, 12: 3700, 13: 4300, 14: 5000, 15: 5800,
+  // 병장 (전역까지 마지막 고비)    합계 21,000
+  16: 9000, 17: 12000
+};
+
 function xpNeeded(level) {
-  return 60 * level + 8 * level * level;
+  return XP_TABLE[level] || XP_TABLE[MAX_LEVEL - 1];
+}
+
+// 훈련 1회 경험치
+function trainingXp() {
+  return 10 + state.level * 4;
 }
 
 // 기본 훈련
@@ -55,23 +73,24 @@ const TRAININGS = [
 
 // 행사: diff(난이도)가 행사력보다 높을수록 실패하기 쉬워요
 const EVENTS = [
+  // level: 출동 가능한 호봉 (1=이병1, 2=이병2, 4=일병1, 7=일병4, 10=상병1, 13=상병4, 16=병장1)
   { id: "open",      icon: "flag", name: "부대 개방 행사",    level: 1,  diff: 12,  cost: 15, xp: 30,  points: 20 },
-  { id: "farewell",  icon: "beret", name: "전역식 의장",       level: 3,  diff: 20,  cost: 20, xp: 55,  points: 35 },
-  { id: "battalion", icon: "pennant", name: "대대 창설 기념식",   level: 6,  diff: 40,  cost: 25, xp: 100, points: 60 },
-  { id: "memorial",  icon: "flower", name: "현충일 추념식",     level: 11, diff: 75,  cost: 30, xp: 190, points: 110 },
-  { id: "armedday",  icon: "firework", name: "국군의 날 시가행진", level: 16, diff: 120, cost: 35, xp: 300, points: 170 },
-  { id: "state",     icon: "trumpet", name: "국빈 환영 행사",     level: 21, diff: 180, cost: 40, xp: 450, points: 260 }
+  { id: "farewell",  icon: "beret", name: "전역식 의장",       level: 2,  diff: 20,  cost: 20, xp: 60,  points: 35 },
+  { id: "battalion", icon: "pennant", name: "대대 창설 기념식",   level: 4,  diff: 40,  cost: 25, xp: 120, points: 60 },
+  { id: "memorial",  icon: "flower", name: "현충일 추념식",     level: 7,  diff: 75,  cost: 30, xp: 220, points: 110 },
+  { id: "armedday",  icon: "firework", name: "국군의 날 시가행진", level: 10, diff: 120, cost: 35, xp: 380, points: 170 },
+  { id: "state",     icon: "trumpet", name: "국빈 환영 행사",     level: 13, diff: 180, cost: 40, xp: 600, points: 260 }
 ];
 
 // 보급: 장비는 사면(+1) 계속 효과가 있고, 강화할수록 효과가 커져요
 const ITEMS = [
   { id: "boots",  icon: "boot", name: "광택 군화",        level: 1,  price: 80,   bonus: { drill: 2 } },
-  { id: "gloves", icon: "glove", name: "흰 장갑",          level: 3,  price: 150,  bonus: { spirit: 2 } },
-  { id: "cap",    icon: "shako", name: "행사모",           level: 6,  price: 300,  bonus: { drill: 3, spirit: 2 } },
-  { id: "patch",  icon: "tiger", name: "호랑이 마크 휘장",  level: 8,  price: 450,  bonus: { staminaBonus: 8 } },
-  { id: "helmet", icon: "helmet", name: "백철모",           level: 11, price: 700,  bonus: { drill: 6 } },
-  { id: "sword",  icon: "sword", name: "예도",             level: 16, price: 1200, bonus: { drill: 6, spirit: 5 } },
-  { id: "rifle",  icon: "rifle", name: "크롬 의장 소총",    level: 21, price: 2000, bonus: { drill: 12 } }
+  { id: "gloves", icon: "glove", name: "흰 장갑",          level: 2,  price: 150,  bonus: { spirit: 2 } },
+  { id: "cap",    icon: "shako", name: "행사모",           level: 4,  price: 300,  bonus: { drill: 3, spirit: 2 } },
+  { id: "patch",  icon: "tiger", name: "호랑이 마크 휘장",  level: 6,  price: 450,  bonus: { staminaBonus: 8 } },
+  { id: "helmet", icon: "helmet", name: "백철모",           level: 10, price: 700,  bonus: { drill: 6 } },
+  { id: "sword",  icon: "sword", name: "예도",             level: 13, price: 1200, bonus: { drill: 6, spirit: 5 } },
+  { id: "rifle",  icon: "rifle", name: "크롬 의장 소총",    level: 16, price: 2000, bonus: { drill: 12 } }
 ];
 
 // 강화 비용: +1(구매)은 정가, 그 뒤로는 단계마다 1.5배씩 비싸져요
@@ -103,9 +122,9 @@ const MEDALS = [
   { id: "success150",  icon: "medalGold", name: "행사의 신",        desc: "행사 성공 150회",       points: 1000, check: s => s.stats.success >= 150 },
   { id: "great10",     icon: "medalSilver", name: "박수갈채",        desc: "대성공 10회",           points: 400,  check: s => s.stats.great >= 10 },
   { id: "spin10",      icon: "medalSilver", name: "칼각 총 돌리기",   desc: "총 돌리기 10점 만점",    points: 300,  check: s => s.stats.spinBest >= 10 },
-  { id: "rank2",       icon: "medalBronze", name: "일병 진급",        desc: "일병 달성",            points: 100,  check: s => s.stats.bestLevel >= 6 },
-  { id: "rank3",       icon: "medalSilver", name: "상병 진급",        desc: "상병 달성",            points: 300,  check: s => s.stats.bestLevel >= 11 },
-  { id: "rank4",       icon: "medalGold", name: "병장 진급",        desc: "병장 달성",            points: 600,  check: s => s.stats.bestLevel >= 21 },
+  { id: "rank2",       icon: "medalBronze", name: "일병 진급",        desc: "일병 달성",            points: 100,  check: s => s.stats.bestLevel >= RANKS[1].from },
+  { id: "rank3",       icon: "medalSilver", name: "상병 진급",        desc: "상병 달성",            points: 300,  check: s => s.stats.bestLevel >= RANKS[2].from },
+  { id: "rank4",       icon: "medalGold", name: "병장 진급",        desc: "병장 달성",            points: 600,  check: s => s.stats.bestLevel >= RANKS[3].from },
   { id: "stretch20",   icon: "medalSilver", name: "근무 요령",        desc: "몰래 스트레칭 20회 성공",  points: 400,  check: s => s.stats.stretchWins >= 20 },
   { id: "stretch_p10", icon: "medalGold",   name: "투명 인간",        desc: "한 번도 안 걸리고 10회",   points: 800,  check: s => s.stats.stretchPerfect >= 10 },
   { id: "toss18",      icon: "medalGold",   name: "던져잡기 달인",     desc: "던져잡기 18점 이상",       points: 1000, check: s => s.stats.tossBest >= 18 },
@@ -162,7 +181,7 @@ function newDaily() {
 function newState(name = "", discharges = 0) {
   const now = Date.now();
   return {
-    version: 2,
+    version: 3,
     name,
     level: 1,
     xp: 0,
@@ -199,9 +218,34 @@ function newState(name = "", discharges = 0) {
 
 // 저장된 데이터나 저장 코드가 이상해도 게임이 깨지지 않게 정리
 // (예전 버전 저장도 여기서 새 버전으로 바뀌어요)
+// 예전 버전(병장 10호봉까지 30단계) 레벨 → 지금(18호봉) 레벨
+// 같은 계급 안에서 비슷한 위치의 호봉으로 옮겨요.
+function convertOldLevel(oldLevel) {
+  const OLD = [[1, 5], [6, 10], [11, 20], [21, 30]];
+  const i = OLD.findIndex(([a, b]) => oldLevel >= a && oldLevel <= b);
+  if (i < 0) return 1;
+  const [a, b] = OLD[i];
+  const r = RANKS[i];
+  return r.from + Math.floor((oldLevel - a) * (r.to - r.from + 1) / (b - a + 1));
+}
+
 function cleanState(raw) {
   const base = newState();
   if (!raw || typeof raw !== "object") return base;
+
+  // 버전 1, 2 저장 → 새 호봉 체계로 변환 (경험치는 진행한 비율대로)
+  if ((Number(raw.version) || 1) < 3) {
+    const oldLevel = Math.min(30, Math.max(1, Math.floor(Number(raw.level) || 1)));
+    const oldNeed = 60 * oldLevel + 8 * oldLevel * oldLevel;
+    const ratio = Math.min(0.99, Math.max(0, (Number(raw.xp) || 0) / oldNeed));
+    const newLevel = convertOldLevel(oldLevel);
+    raw = {
+      ...raw,
+      level: newLevel,
+      xp: newLevel >= MAX_LEVEL ? 0 : Math.floor(ratio * xpNeeded(newLevel)),
+      stats: { ...(raw.stats || {}), bestLevel: convertOldLevel(Number(raw.stats && raw.stats.bestLevel) || oldLevel) }
+    };
+  }
 
   const num = (v, def, min = 0, max = Infinity) => {
     const n = Number(v);
@@ -370,7 +414,7 @@ function fmt(n) {
 
 // ==================================================
 // 진급 심사
-// 계급의 마지막 레벨(이병 Lv.5, 일병 Lv.10, 상병 Lv.20)에서는
+// 계급의 마지막 호봉(이병 3호봉, 일병 6호봉, 상병 6호봉)에서는
 // 경험치가 다 차도 심사에 합격해야 다음 계급으로 올라가요.
 // ==================================================
 
@@ -578,7 +622,7 @@ function trackDaily(kind) {
 }
 
 function dailyReward(mission) {
-  return Math.round(mission.points * (1 + state.level / 10));
+  return Math.round(mission.points * (1 + state.level / 6));
 }
 
 function claimDaily(id) {
@@ -589,7 +633,7 @@ function claimDaily(id) {
     const allDone = DAILY_MISSIONS.every(m => d.claimed[m.id]);
     if (!allDone || d.claimed.all) return;
     d.claimed.all = true;
-    const pts = Math.round(DAILY_ALL_BONUS * (1 + state.level / 10));
+    const pts = Math.round(DAILY_ALL_BONUS * (1 + state.level / 6));
     state.points += pts;
     state.stats.pointsEarned += pts;
     fillStamina();
@@ -686,7 +730,7 @@ function doTraining(id) {
 
   state.stats.trainings++;
   trackDaily("train");
-  const xp = addXp(10 + state.level * 2);
+  const xp = addXp(trainingXp());
 
   save();
   render();
@@ -1051,7 +1095,7 @@ function renderExamCard() {
 function renderTrain() {
   let html = renderExamCard();
 
-  html += `<div class="section-title">기본 훈련 · 체력 10 · 경험치 +${10 + state.level * 2}</div>`;
+  html += `<div class="section-title">기본 훈련 · 체력 10 · 경험치 +${trainingXp()}</div>`;
 
   html += TRAININGS.map(t => `
     <div class="action">
@@ -1143,7 +1187,7 @@ function renderMissions() {
       <div class="icon">${icon("gift", 30)}</div>
       <div class="info">
         <div class="title">오늘 임무 모두 완수</div>
-        <div class="desc">추가 포상 ${Math.round(DAILY_ALL_BONUS * (1 + state.level / 10))}점 + 체력 모두 회복</div>
+        <div class="desc">추가 포상 ${Math.round(DAILY_ALL_BONUS * (1 + state.level / 6))}점 + 체력 모두 회복</div>
       </div>
       ${d.claimed.all
         ? `<button class="btn gray" disabled>완료</button>`
