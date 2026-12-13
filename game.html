@@ -35,17 +35,21 @@
         </div>
       </div>
 
-      <div class="bar-label"><span>경험치</span><span id="xp-text">0 / 80</span></div>
+      <div class="bar-label"><span id="hobong-label">호봉 진급까지</span><span id="xp-text"></span></div>
       <div class="bar"><div class="bar-fill xp" id="xp-bar"></div></div>
 
-      <div class="bar-label"><span>💪 체력</span><span id="stamina-text">100 / 100</span></div>
+      <div class="bar-label"><span id="rank-label">계급 진급까지</span><span id="rank-text"></span></div>
+      <div class="bar"><div class="bar-fill rankbar" id="rank-bar"></div></div>
+      <div class="rank-steps" id="rank-steps"></div>
+
+      <div class="bar-label"><span><span data-icon="heart"></span> 체력</span><span id="stamina-text">100 / 100</span></div>
       <div class="bar"><div class="bar-fill stamina" id="stamina-bar"></div></div>
       <div class="regen" id="regen-text"></div>
 
       <div class="stats">
-        <div><span class="stat-label">🎖️ 제식</span><b id="stat-drill">0</b></div>
-        <div><span class="stat-label">🔥 정신력</span><b id="stat-spirit">0</b></div>
-        <div><span class="stat-label">⚔️ 행사력</span><b id="stat-power">0</b></div>
+        <div><span class="stat-label"><span data-icon="boot"></span> 제식</span><b id="stat-drill">0</b></div>
+        <div><span class="stat-label"><span data-icon="flame"></span> 정신력</span><b id="stat-spirit">0</b></div>
+        <div><span class="stat-label"><span data-icon="swords"></span> 행사력</span><b id="stat-power">0</b></div>
       </div>
     </section>
 
@@ -75,6 +79,7 @@
   <div class="toast" id="toast"></div>
 
   <script src="game-save.js"></script>
+  <script src="icons.js"></script>
   <script src="game.js"></script>
 
 </body>
