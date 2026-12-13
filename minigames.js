@@ -315,6 +315,8 @@ function startStretch() {
       mustRelease = true;
       updateWarnings();
       $("st-msg").textContent = "야! 거기 뭐 하나!";
+      FX.play("whistle");
+      FX.shake();
       $("st-msg").className = "spin-msg miss";
       $("st-guard").classList.add("caught");
       setTimeout(() => $("st-guard") && $("st-guard").classList.remove("caught"), 500);
@@ -346,7 +348,7 @@ function startStretch() {
     ended = true;
     unbind();
 
-    let title, text, reward = "", iconName;
+    let title, text, reward = "", iconName, fxResult = "fail";
 
     if (result === "win") {
       const perfect = warnings === 0;
@@ -362,12 +364,14 @@ function startStretch() {
       title = perfect ? "완벽한 은폐!" : "스트레칭 성공";
       text = perfect ? "간부는 아무것도 눈치채지 못했어요." : "몇 번 걸릴 뻔했지만 몸이 한결 가벼워졌어요.";
       reward = `체력 +${heal} · 정신력 +${spirit} · 경험치 +${xp}`;
+      fxResult = perfect ? "great" : "success";
     } else if (result === "caught") {
       state.stamina = Math.max(0, state.stamina - 10);
       iconName = "fail";
       title = "간부에게 걸렸다!";
       text = "\"행사 끝나고 따로 보자.\" 얼차려를 받았어요…";
       reward = "체력 -10";
+      fxResult = "fail";
     } else {
       iconName = "fail";
       title = "행사 종료";
@@ -386,6 +390,8 @@ function startStretch() {
       <p class="help">오늘 남은 횟수 ${STRETCH.dailyLimit - stretchPlaysToday()}회</p>
       <div class="modal-buttons"><button class="btn" data-close>확인</button></div>
     `, showPendingLevelUp);
+    FX.play(fxResult);
+    if (fxResult === "great") FX.confetti(50);
   }
 
   requestAnimationFrame(t => { last = t; tick(t); });
@@ -502,13 +508,17 @@ function startSpin() {
       hits++;
       perfects++;
       msg.textContent = "완벽! 착!";
+      FX.play("perfect");
       msg.className = "spin-msg perfect";
     } else if (pos >= zone.start && pos <= zone.end) {
       hits++;
       msg.textContent = "성공!";
+      FX.play("catch");
       msg.className = "spin-msg good";
     } else {
       msg.textContent = "놓쳤다…";
+      FX.play("drop");
+      FX.shake();
       msg.className = "spin-msg miss";
     }
 
@@ -551,6 +561,8 @@ function startSpin() {
       <p class="reward">${gains.join(" · ")}</p>
       <div class="modal-buttons"><button class="btn" data-close>확인</button></div>
     `, showPendingLevelUp);
+    if (score >= 8) { FX.play("great"); FX.confetti(50); }
+    else FX.play(score >= 5 ? "success" : "fail");
   }
 
   $("spin-btn").addEventListener("click", press);
@@ -695,6 +707,9 @@ function startToss() {
     $("ts-msg").textContent = `${text} (+${score}점)`;
     $("ts-msg").className = "spin-msg " + (catchScore === 2 ? "perfect" : catchScore === 1 ? "good" : "miss");
     $("ts-btn").textContent = "…";
+    if (catchScore === 2) FX.play("perfect");
+    else if (catchScore === 1) FX.play("catch");
+    else { FX.play("drop"); FX.shake(); }
 
     setTimeout(() => {
       if (!document.body.contains(myBtn)) return;   // 창이 닫히거나 바뀌었으면 멈춘다
@@ -765,6 +780,8 @@ function startToss() {
       <p class="reward">${gains.join(" · ")}</p>
       <div class="modal-buttons"><button class="btn" data-close>확인</button></div>
     `, showPendingLevelUp);
+    if (total >= 16) { FX.play("great"); FX.confetti(50); }
+    else FX.play(total >= 10 ? "success" : "fail");
   }
 
   nextRound();

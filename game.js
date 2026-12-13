@@ -470,6 +470,7 @@ function takeExam() {
     <p>심사관: "제식, 정신 자세 모두 훌륭하다. ${nextRank} 진급을 승인한다!"</p>
     <div class="modal-buttons"><button class="btn" data-close>감사합니다!</button></div>
   `, showPendingLevelUp);
+  FX.play("success");
 }
 
 
@@ -595,11 +596,15 @@ function showPendingLevelUp() {
       ${isMaxLevel() ? "<p class='reward'>최고 레벨 달성! 기록 탭에서 전역할 수 있어요</p>" : ""}
       <div class="modal-buttons"><button class="btn" data-close>충성!</button></div>
     `);
+    FX.play("fanfare");
+    FX.confetti();
     return true;
   }
 
   if (pendingLevelUp) {
     pendingLevelUp = null;
+    FX.play("levelup");
+    FX.float("호봉 UP!", "level", "#3fb950");
     toast(isMaxLevel()
       ? "병장 최고 호봉 달성! 기록 탭에서 전역할 수 있어요"
       : `${rankLabel()} 진급! 체력 회복`);
@@ -651,6 +656,8 @@ function claimDaily(id) {
     save();
     render();
     toast(`오늘 임무 완수! 포상 +${pts}점, 체력 모두 회복`);
+    FX.play("great");
+    FX.confetti(50);
     return;
   }
 
@@ -666,7 +673,10 @@ function claimDaily(id) {
   save();
   render();
   toast(`임무 완료! 포상 +${pts}점 · 경험치 +${xp}`);
-  showPendingLevelUp();
+  if (!showPendingLevelUp()) {
+    FX.play("buy");
+    FX.float(`+${pts}점`, "points", "#d4a017");
+  }
 }
 
 // 하루 첫 접속 때 일일 점호 (연속 출석일수만큼 포상이 커져요)
@@ -724,6 +734,8 @@ function claimMedal(id) {
     <p class="reward">포상 +${fmt(m.points)}점</p>
     <div class="modal-buttons"><button class="btn" data-close>충성!</button></div>
   `);
+  FX.play("fanfare");
+  FX.confetti(50);
 }
 
 
@@ -748,6 +760,7 @@ function doTraining(id) {
 
   if (!showPendingLevelUp()) {
     toast(`${t.name} 완료! 경험치 +${xp}`);
+    FX.float(`+${xp}`, "xp-bar", "#d4a017");
   }
 }
 
@@ -808,6 +821,10 @@ function doEvent(id) {
     <p class="reward">경험치 +${gainedXp}${points ? ` · 포상점수 +${points}` : ""}</p>
     <div class="modal-buttons"><button class="btn" data-close>확인</button></div>
   `, showPendingLevelUp);
+
+  if (great) { FX.play("great"); FX.confetti(60); }
+  else if (success) FX.play("success");
+  else { FX.play("fail"); FX.shake(); }
 }
 
 
@@ -836,6 +853,7 @@ function buyItem(id) {
   toast(lv === 0
     ? `${item.name} 지급 완료!`
     : `${item.name} +${lv + 1} 강화 성공!`);
+  FX.play("success");
 }
 
 function buyConsumable(id) {
@@ -868,6 +886,8 @@ function buyConsumable(id) {
   save();
   render();
   toast(`${c.name} 냠냠! 체력 +${c.stamina}`);
+  FX.play("buy");
+  FX.float(`+${c.stamina}`, "stamina-bar", "#3fb950");
 }
 
 
@@ -903,6 +923,8 @@ function discharge() {
         <p>다시 이병으로 재입대합니다!</p>
         <div class="modal-buttons"><button class="btn" data-close>충성!</button></div>
       `);
+      FX.play("fanfare");
+      FX.confetti(120);
     }
   );
 }
