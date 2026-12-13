@@ -214,6 +214,28 @@ const ICONS = {
     <ellipse cx="9" cy="25" rx="4" ry="3" fill="${C.gold}"/>
     <ellipse cx="23" cy="21" rx="4" ry="3" fill="${C.gold}"/>`,
 
+  // 몰래 스트레칭: 팔을 쭉 뻗은 의장대원
+  stretch: `
+    <path d="M9 3l5 10M23 3l-5 10" stroke="${C.white}" stroke-width="3.2" stroke-linecap="round"/>
+    <circle cx="16" cy="11" r="4" fill="#e0b48a"/>
+    <path d="M11.5 9a4.5 4.5 0 0 1 9 0z" fill="#fff"/>
+    <rect x="11" y="15" width="10" height="9" rx="2" fill="${C.white}"/>
+    <rect x="11" y="20" width="10" height="1.8" fill="${C.gold}"/>
+    <rect x="11.5" y="24" width="3.5" height="6" fill="${C.dark}"/>
+    <rect x="17" y="24" width="3.5" height="6" fill="${C.dark}"/>
+    <path d="M25 18c2 0 3 1 3 3M27 14c2.5.5 4 2.5 4 5" stroke="${C.gold}" stroke-width="1.5" fill="none" stroke-linecap="round"/>`,
+
+  // 던져잡기: 공중에서 도는 총과 궤적
+  toss: `
+    <path d="M6 29C6 12 26 12 26 29" stroke="${C.gold}" stroke-width="1.8" stroke-dasharray="3 3" fill="none"/>
+    <g transform="rotate(-20 16 10)">
+      <rect x="4" y="8.5" width="6" height="4" rx="1" fill="${C.brown}"/>
+      <rect x="9" y="8.5" width="10" height="2.6" fill="${C.brown}"/>
+      <rect x="10" y="7.5" width="12" height="1.6" fill="${C.steel}"/>
+      <rect x="21" y="8" width="7" height="1" fill="${C.steel}"/>
+    </g>
+    <path d="M13 3l3-2 3 2" stroke="${C.white}" stroke-width="1.5" fill="none"/>`,
+
   medalBronze: medalShape(C.olive, C.bronze),
   medalSilver: medalShape("#2c5aa0", C.silver),
   medalGold: medalShape(C.red, C.gold)
