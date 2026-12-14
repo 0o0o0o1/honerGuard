@@ -145,20 +145,20 @@ function maxRewardText(game) {
 const MINI_DIFF = {
   //                       이병   일병   상병   병장
   stretch: {
-    fill:      [15,   13,    12,    11],     // 1초에 차는 게이지(%)
-    cue:       [1,    0.85,  0.7,   0.55],   // "흠흠" 신호 길이 배수 (작을수록 짧음)
-    fake:      [0.3,  0.35,  0.4,   0.45],   // 헛기침 속임수 확률
-    decay:     [0,    0,     3,     5],      // 쉬는 동안 게이지가 줄어드는 양(%/초)
-    lookLong:  [2.2,  2.5,   2.8,   3.2]     // 간부가 쳐다보는 최대 시간(초)
+    fill:      [15,   14,    13,    13],     // 1초에 차는 게이지(%)
+    cue:       [1,    0.95,  0.9,   0.85],   // "흠흠" 신호 길이 배수 (작을수록 짧음)
+    fake:      [0.3,  0.32,  0.35,  0.38],   // 헛기침 속임수 확률
+    decay:     [0,    0,     1,     2],      // 쉬는 동안 게이지가 줄어드는 양(%/초)
+    lookLong:  [2.2,  2.4,   2.5,   2.6]     // 간부가 쳐다보는 최대 시간(초)
   },
   spin: {
-    widthStart:[0,    16,    13,    11],     // 첫 회차 초록 칸 너비(%)
-    widthMin:  [0,    6,     5,     4],
-    perfect:   [0,    0.24,  0.2,   0.16],   // 초록 칸 중 금색(완벽) 비율
-    speedBase: [0,    110,   130,   150],
-    speedStep: [0,    28,    33,    38],
-    zoneFrom:  [0,    3,     2,     1],      // 이 회차부터 칸이 움직임
-    wobble:    [0,    0,     0.3,   0.45]    // 막대 속도가 출렁이는 정도
+    widthStart:[0,    16,    15,    14],     // 첫 회차 초록 칸 너비(%)
+    widthMin:  [0,    6,     5.5,   5],
+    perfect:   [0,    0.24,  0.22,  0.2],    // 초록 칸 중 금색(완벽) 비율
+    speedBase: [0,    110,   118,   126],
+    speedStep: [0,    28,    30,    32],
+    zoneFrom:  [0,    3,     3,     2],      // 이 회차부터 칸이 움직임
+    wobble:    [0,    0,     0.15,  0.25]   // 막대 속도가 출렁이는 정도
   },
   toss: {
     catch:     [0,    0,     26,    22],     // 잡기 범위(px)
@@ -443,7 +443,7 @@ function startStretch() {
       officer = "cue";
       fakeCue = Math.random() < diff("stretch", "fake");
       // 시간이 지날수록, 계급이 높을수록 신호가 짧아져요
-      phaseLeft = Math.max(0.25, (0.65 - (STRETCH.timeLimit - timeLeft) * 0.015) * diff("stretch", "cue"));
+      phaseLeft = Math.max(0.4, (0.65 - (STRETCH.timeLimit - timeLeft) * 0.015) * diff("stretch", "cue"));
       $("st-bubble").textContent = fakeCue ? "흠…" : "흠흠…!";
       $("st-bubble").className = "bubble show";
     } else if (officer === "cue") {

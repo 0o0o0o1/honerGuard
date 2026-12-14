@@ -506,7 +506,7 @@ function itemBonus(key) {
 }
 
 function maxStamina() {
-  if (state.admin) return 1000;     // 관리자 계정
+  if (state.admin) return ADMIN_STAMINA[state.name] || 1000;     // 관리자 계정
   return BASE_STAMINA + state.staminaBonus + itemBonus("staminaBonus");
 }
 
@@ -730,6 +730,7 @@ function startSignCeremony() {
 
     document.getElementById("sg-ok").addEventListener("click", () => {
       closeModal();
+      endAdminAtSign();
       state.examsPassed++;
       addXp(0);              // 막혀 있던 레벨업 진행 → 하사 1호봉
       save();
@@ -2009,6 +2010,21 @@ function toast(text) {
 //  김병장 → 병장 만렙 (바로 전역 신고 → 전문하사 사인 장면을 볼 수 있어요)
 //  김원사 → 원사 만렙 (모든 것이 최고)
 const ADMIN_NAMES = { "김병장": 18, "김원사": MAX_LEVEL };
+const ADMIN_STAMINA = { "김병장": 1000, "김원사": 5000 };
+
+// 김병장이 사인하면 관리자 혜택이 끝나고, 평범하게 하사 1호봉이 된 계정과 똑같아져요
+function endAdminAtSign() {
+  if (!state.admin) return;
+  state.admin = false;
+  state.drill = 100;            // 병장 진급 심사 기준만큼
+  state.spirit = 65;
+  state.command = 0;
+  state.staminaBonus = 0;
+  state.points = 0;
+  state.items = {};
+  ITEMS.forEach(item => { if (!item.nco) state.items[item.id] = 1; });   // 병사 장비 +1
+  state.stamina = Math.min(state.stamina, maxStamina());
+}
 
 function makeAdmin(level) {
   state.admin = true;          // 최대 체력 1000
