@@ -74,31 +74,32 @@ function rankTier() {
 const MINI_REWARDS = {
   //          이병                          일병                                        상병                                         병장
   stretch:  [{ xp: 30,  points: 10 },       { xp: 70,  points: 20 },                     { xp: 140, points: 35 },                     { xp: 220, points: 50 }],
-  spin:     [null,                          { xp: 180, points: 40,  drill: 4, spirit: 1 }, { xp: 360, points: 90,  drill: 7,  spirit: 2 }, { xp: 600,  points: 150, drill: 10, spirit: 3 }],
-  toss:     [null,                          null,                                        { xp: 520, points: 130, drill: 8,  spirit: 2 }, { xp: 850,  points: 210, drill: 12, spirit: 3 }],
-  personal: [null,                          null,                                        null,                                        { xp: 1200, points: 320, drill: 14, spirit: 4 }]
+  spin:     [null,                          { xp: 180, points: 40,  drill: 1, spirit: 1 }, { xp: 360, points: 90,  drill: 1, spirit: 1 }, { xp: 600,  points: 150, drill: 1, spirit: 1 }],
+  toss:     [null,                          null,                                        { xp: 520, points: 130, drill: 1, spirit: 1 }, { xp: 850,  points: 210, drill: 1, spirit: 1 }],
+  personal: [null,                          null,                                        null,                                        { xp: 1200, points: 320, drill: 1, spirit: 2 }]
 };
 
 // ratio: 0~1 (점수 / 만점)
-// 경험치·제식은 점수 비율만큼, 포상점수는 절반 이상부터(만점이면 1.5배), 정신력은 80% 이상일 때
-// 간부 전용 미니게임 보상 (만점 기준). from = 해금 계급 단계, 계급이 하나 오를 때마다 ×1.4
+// 경험치는 점수 비율만큼, 포상점수는 절반 이상부터(만점이면 1.5배), 제식·정신력은 만점 보너스
+// (능력치는 주로 훈련·장비로 올려요. 미니게임은 경험치·포상점수 위주)
+// 간부 전용 미니게임 보상 (만점 기준). from = 해금 계급 단계, 계급이 하나 오를 때마다 +30%
 const NCO_GAME_REWARDS = {
-  crackdown: { from: 4, xp: 1500, points: 500,  drill: 4, spirit: 3, command: 8 },
-  command:   { from: 5, xp: 2600, points: 850,  drill: 6, spirit: 3, command: 12 },
-  inspect:   { from: 6, xp: 3800, points: 1200, drill: 6, spirit: 4, command: 16 },
-  patrol:    { from: 7, xp: 5200, points: 1700, drill: 6, spirit: 5, command: 20 }
+  crackdown: { from: 4, xp: 1900, points: 500,  drill: 1, spirit: 1, command: 2 },
+  command:   { from: 5, xp: 2800, points: 850,  drill: 1, spirit: 1, command: 3 },
+  inspect:   { from: 6, xp: 5100, points: 1200, drill: 1, spirit: 2, command: 3 },
+  patrol:    { from: 7, xp: 7300, points: 1700, drill: 1, spirit: 2, command: 4 }
 };
 
 function miniReward(game, ratio) {
   const nco = NCO_GAME_REWARDS[game];
   if (nco) {
-    const m = 1 + Math.max(0, rankTier() - nco.from) * 0.4;
+    const m = 1 + Math.max(0, rankTier() - nco.from) * 0.3;
     ratio = Math.max(0, Math.min(1, ratio));
     return {
       xp: Math.round(nco.xp * m * ratio),
       points: ratio >= 0.5 ? Math.round(nco.points * m * ratio * (ratio >= 1 ? 1.5 : 1)) : 0,
       drill: Math.floor(nco.drill * ratio),
-      spirit: ratio >= 0.8 ? nco.spirit : 0,
+      spirit: ratio >= 1 ? nco.spirit : 0,
       command: Math.floor(nco.command * ratio)
     };
   }
@@ -111,7 +112,7 @@ function miniReward(game, ratio) {
     xp: Math.round(base.xp * mult * ratio),
     points: ratio >= 0.5 ? Math.round(base.points * mult * ratio * (ratio >= 1 ? 1.5 : 1)) : 0,
     drill: Math.floor((base.drill || 0) * ratio),
-    spirit: ratio >= 0.8 ? (base.spirit || 0) : 0
+    spirit: ratio >= 1 ? (base.spirit || 0) : 0
   };
 }
 

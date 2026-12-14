@@ -24,14 +24,14 @@ const MAX_ITEM_LEVEL = 10;         // 장비 최대 강화 단계
 const RANKS = [
   { name: "이병", from: 1,  to: 3,  bars: 1, exam: { drill: 15, spirit: 10, success: 3 } },
   { name: "일병", from: 4,  to: 9,  bars: 2, exam: { drill: 45, spirit: 30, success: 20, spinBest: 6 } },
-  { name: "상병", from: 10, to: 15, bars: 3, exam: { drill: 100, spirit: 65, success: 60, tossBest: 18 } },
+  { name: "상병", from: 10, to: 15, bars: 3, exam: { drill: 100, spirit: 65, success: 50, tossBest: 18 } },
   { name: "병장", from: 16, to: 18, bars: 4, exam: {}, sign: true },
   { name: "하사", from: 19, to: 22, pay: 500, chevrons: 1, nco: true, examTitle: "장기복무 선발",
-    exam: { drill: 160, spirit: 100, command: 30, success: 80 } },
+    exam: { drill: 200, spirit: 130, command: 20, success: 70 } },
   { name: "중사", from: 23, to: 27, pay: 800, chevrons: 2, nco: true,
-    exam: { drill: 230, spirit: 150, command: 90, success: 130 } },
+    exam: { drill: 280, spirit: 185, command: 75, success: 85 } },
   { name: "상사", from: 28, to: 32, pay: 1200, chevrons: 3, nco: true,
-    exam: { drill: 320, spirit: 210, command: 170, success: 190 } },
+    exam: { drill: 370, spirit: 270, command: 200, success: 110 } },
   { name: "원사", from: 33, to: 36, pay: 1700, chevrons: 3, star: true, nco: true, exam: null }
 ];
 
@@ -47,22 +47,22 @@ const EXAM_NAMES = {
 // 다음 호봉까지 필요한 경험치 (레벨 = 이병 1호봉부터 센 순서)
 // 숫자를 바꾸면 그 호봉에 걸리는 시간이 바뀌어요.
 const XP_TABLE = {
-  // 이병 (빠르게 적응)          합계 1,350
-  1: 200,   2: 450,   3: 700,
-  // 일병                         합계 8,750
-  4: 900,   5: 1100,  6: 1300,  7: 1550,  8: 1800,  9: 2100,
-  // 상병 (가장 오래 머무는 구간)  합계 24,500
-  10: 2600, 11: 3100, 12: 3700, 13: 4300, 14: 5000, 15: 5800,
-  // 병장 (전역… 까지 마지막 고비)  합계 36,000
-  16: 9000, 17: 12000, 18: 15000,
-  // 하사 (전문하사, 이병 때처럼 처음엔 빠르게)  합계 18,000
-  19: 3000,  20: 4000,  21: 5000,  22: 6000,
-  // 중사                         합계 45,000
-  23: 7000,  24: 8000,  25: 9000,  26: 10000, 27: 11000,
-  // 상사                         합계 77,500
-  28: 12500, 29: 14000, 30: 15500, 31: 17000, 32: 18500,
-  // 원사 (36 = 최고 호봉)          합계 66,000
-  33: 20000, 34: 22000, 35: 24000
+  // 이병  합계 1,100
+  1: 150, 2: 400, 3: 550,
+  // 일병  합계 20,100
+  4: 1900, 5: 2300, 6: 2800, 7: 3500, 8: 4300, 9: 5300,
+  // 상병  합계 86,500
+  10: 9500, 11: 11000, 12: 13000, 13: 15000, 14: 18000, 15: 20000,
+  // 병장  합계 166,000
+  16: 41000, 17: 54000, 18: 71000,
+  // 하사  합계 149,000
+  19: 14000, 20: 30000, 21: 48000, 22: 57000,
+  // 중사  합계 499,000
+  23: 75000, 24: 86000, 25: 98000, 26: 110000, 27: 130000,
+  // 상사  합계 1,070,000
+  28: 160000, 29: 180000, 30: 210000, 31: 240000, 32: 280000,
+  // 원사 (36 = 최고 호봉)  합계 1,300,000
+  33: 390000, 34: 430000, 35: 480000
 };
 
 function xpNeeded(level) {
@@ -70,8 +70,15 @@ function xpNeeded(level) {
 }
 
 // 훈련 1회 경험치
+// 지금 갈 수 있는 가장 좋은 행사의 "체력 1당 경험치"를 기준으로 삼아요
+function baseXpRate() {
+  const evs = currentEvents().filter(e => state.level >= e.level);
+  return evs.length ? Math.max(...evs.map(e => e.xp / e.cost)) : 2;
+}
+
+// 훈련 1회 경험치 = 같은 체력으로 행사 갔을 때의 절반쯤 (대신 능력치가 올라요)
 function trainingXp() {
-  return 10 + state.level * 4;
+  return Math.round(baseXpRate() * 5);
 }
 
 // 제한이 있는 훈련을 이번 복무에서 몇 번 했는지 (늘어난 능력치로 계산)
@@ -127,20 +134,21 @@ function currentTrainings() {
 const EVENTS = [
   // level: 출동 가능한 호봉 (1=이병1, 2=이병2, 4=일병1, 7=일병4, 10=상병1, 13=상병4, 16=병장1)
   { id: "open",      icon: "flag", name: "부대 개방 행사",    level: 1,  diff: 12,  cost: 15, xp: 30,  points: 20 },
-  { id: "farewell",  icon: "beret", name: "전역식 의장",       level: 2,  diff: 20,  cost: 20, xp: 60,  points: 35 },
-  { id: "battalion", icon: "pennant", name: "대대 창설 기념식",   level: 4,  diff: 40,  cost: 25, xp: 120, points: 60 },
-  { id: "memorial",  icon: "flower", name: "현충일 추념식",     level: 7,  diff: 75,  cost: 30, xp: 220, points: 110 },
-  { id: "armedday",  icon: "firework", name: "국군의 날 시가행진", level: 10, diff: 120, cost: 35, xp: 380, points: 170 },
-  { id: "state",     icon: "trumpet", name: "국빈 환영 행사",     level: 13, diff: 180, cost: 40, xp: 600, points: 260 }
+  { id: "farewell",  icon: "beret", name: "전역식 의장",       level: 2,  diff: 22,  cost: 20, xp: 60,  points: 35 },
+  { id: "battalion", icon: "pennant", name: "대대 창설 기념식",   level: 4,  diff: 42,  cost: 25, xp: 120, points: 60 },
+  { id: "memorial",  icon: "flower", name: "현충일 추념식",     level: 7,  diff: 78,  cost: 30, xp: 220, points: 110 },
+  { id: "armedday",  icon: "firework", name: "국군의 날 시가행진", level: 10, diff: 125, cost: 35, xp: 380, points: 170 },
+  { id: "state",     icon: "trumpet", name: "국빈 환영 행사",     level: 13, diff: 210, cost: 40, xp: 600, points: 260 },
+  { id: "national",  icon: "star",    name: "대통령 주관 국가 기념식", level: 16, diff: 320, cost: 45, xp: 900, points: 380 }
 ];
 
 // 간부 행사: 이번엔 의장대를 "지휘"해요 (하사부터, 간부일 때만 보여요)
 const NCO_EVENTS = [
-  { id: "welcome",   icon: "flag",     name: "전입 장병 환영식 지휘",   level: 19, diff: 350,  cost: 30, xp: 900,  points: 350 },
-  { id: "review",    icon: "pennant",  name: "사단 창설 기념 사열",     level: 21, diff: 480,  cost: 35, xp: 1300, points: 480 },
-  { id: "guest",     icon: "beret",    name: "외국군 귀빈 의장 행사",   level: 24, diff: 640,  cost: 40, xp: 1900, points: 650 },
-  { id: "national",  icon: "flower",   name: "국가 추념식 의장 지휘",   level: 28, diff: 850,  cost: 45, xp: 2700, points: 900 },
-  { id: "summit",    icon: "trumpet",  name: "국빈 공식 환영식 지휘",   level: 33, diff: 1100, cost: 50, xp: 3800, points: 1300 }
+  { id: "welcome",   icon: "flag",     name: "전입 장병 환영식 지휘",   level: 19, diff: 500,  cost: 30, xp: 900,  points: 350 },
+  { id: "review",    icon: "pennant",  name: "사단 창설 기념 사열",     level: 21, diff: 560,  cost: 35, xp: 1300, points: 480 },
+  { id: "guest",     icon: "beret",    name: "외국군 귀빈 의장 행사",   level: 24, diff: 760,  cost: 40, xp: 1900, points: 650 },
+  { id: "nmemorial", icon: "flower",   name: "국가 추념식 의장 지휘",   level: 28, diff: 1100,  cost: 45, xp: 2700, points: 900 },
+  { id: "summit",    icon: "trumpet",  name: "국빈 공식 환영식 지휘",   level: 33, diff: 2400, cost: 50, xp: 3800, points: 1300 }
 ];
 
 function currentEvents() {
@@ -179,15 +187,15 @@ const CONSUMABLES = [
 
 // 일일 임무 (매일 0시에 초기화)
 const DAILY_MISSIONS = [
-  { id: "train",   icon: "dumbbell", name: "훈련 5회",      goal: 5, points: 30 },
-  { id: "event",   icon: "pennant", name: "행사 출동 3회",  goal: 3, points: 50 },
-  { id: "success", icon: "check", name: "행사 성공 2회",  goal: 2, points: 60 }
+  { id: "train",   icon: "dumbbell", name: "훈련 5회",      goal: 5, points: 30, xpMul: 2 },
+  { id: "event",   icon: "pennant", name: "행사 출동 3회",  goal: 3, points: 50, xpMul: 3 },
+  { id: "success", icon: "check", name: "행사 성공 2회",  goal: 2, points: 60, xpMul: 3 }
 ];
 const NCO_DAILY_MISSIONS = [
-  { id: "train", icon: "dumbbell",  name: "교육·연습 5회",  goal: 5, points: 60,  xp: 300 },
-  { id: "event", icon: "pennant",   name: "행사 지휘 3회",  goal: 3, points: 100, xp: 450 },
-  { id: "paper", icon: "clipboard", name: "행정 업무 3건",  goal: 3, points: 80,  xp: 400 },
-  { id: "duty",  icon: "duty",      name: "당직 근무",      goal: 1, points: 150, xp: 750 }
+  { id: "train", icon: "dumbbell",  name: "교육·연습 5회",  goal: 5, points: 60,  xpMul: 2 },
+  { id: "event", icon: "pennant",   name: "행사 지휘 3회",  goal: 3, points: 100, xpMul: 3 },
+  { id: "paper", icon: "clipboard", name: "행정 업무 3건",  goal: 3, points: 80,  xpMul: 2 },
+  { id: "duty",  icon: "duty",      name: "당직 근무",      goal: 1, points: 150, xpMul: 3 }
 ];
 const ALL_MISSION_IDS = ["train", "event", "success", "paper", "duty"];
 
@@ -1043,6 +1051,11 @@ function trackDaily(kind) {
   state.daily.progress[kind]++;
 }
 
+// 일일 임무 경험치: 지금 계급의 훈련 경험치 × 배수
+function dailyXp(mission) {
+  return trainingXp() * mission.xpMul;
+}
+
 function dailyReward(mission) {
   return Math.round(mission.points * (1 + state.level / 6));
 }
@@ -1074,7 +1087,7 @@ function claimDaily(id) {
   const pts = dailyReward(m);
   state.points += pts;
   state.stats.pointsEarned += pts;
-  const xp = addXp(m.xp || m.points);
+  const xp = addXp(dailyXp(m));
 
   save();
   render();
@@ -1193,7 +1206,7 @@ function ncoWorkHtml() {
   `;
 }
 
-function paperXp() { return Math.round(trainingXp() * 2 * ncoWorkMult()); }
+function paperXp() { return Math.round(trainingXp() * 2.4); }
 function paperPoints() { return Math.round(40 * ncoWorkMult()); }
 
 function doPaperwork() {
@@ -1788,7 +1801,7 @@ function renderMissions() {
         <div class="info">
           <div class="title">${m.name}</div>
           <div class="mini-bar"><div style="width:${prog / m.goal * 100}%"></div></div>
-          <div class="desc">${prog} / ${m.goal} · 포상 ${dailyReward(m)}점 · 경험치 ${fmt(m.xp || m.points)}</div>
+          <div class="desc">${prog} / ${m.goal} · 포상 ${dailyReward(m)}점 · 경험치 ${fmt(dailyXp(m))}</div>
         </div>
         ${button}
       </div>
@@ -2015,14 +2028,14 @@ const ADMIN_STAMINA = { "김병장": 1000, "김원사": 5000 };
 // 김병장이 사인하면 관리자 혜택이 끝나고, 평범하게 하사 1호봉이 된 계정과 똑같아져요
 function endAdminAtSign() {
   if (!state.admin) return;
+  // 숫자는 하루 3번 접속하는 보통 플레이어가 하사가 될 때쯤의 평균값 (밸런스 시뮬레이션 기준)
   state.admin = false;
-  state.drill = 100;            // 병장 진급 심사 기준만큼
+  state.drill = 70;
   state.spirit = 65;
   state.command = 0;
-  state.staminaBonus = 0;
-  state.points = 0;
-  state.items = {};
-  ITEMS.forEach(item => { if (!item.nco) state.items[item.id] = 1; });   // 병사 장비 +1
+  state.staminaBonus = 72;      // 체력 단련 24회
+  state.points = 9000;
+  state.items = { boots: 10, gloves: 9, cap: 7, patch: 6, helmet: 5, sword: 4, rifle: 2 };
   state.stamina = Math.min(state.stamina, maxStamina());
 }
 
