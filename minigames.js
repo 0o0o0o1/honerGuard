@@ -817,15 +817,17 @@ const PERSONAL_MOVES = [
   "우로어깨총", "좌로어깨총", "세워총", "받들어총", "검사총"
 ];
 
-function startPersonal() {
-  if (state.level < PERSONAL.unlockLevel) return;
-  if (!useStamina(PERSONAL.cost)) return;
-
-  save();
-  render();
+// practice: 연습 모드 (계급·체력 상관없이, 기록·보상 없이)
+function startPersonal(practice = false) {
+  if (!practice) {
+    if (state.level < PERSONAL.unlockLevel) return;
+    if (!useStamina(PERSONAL.cost)) return;
+    save();
+    render();
+  }
 
   showModal(`
-    <h2>개인동작</h2>
+    <h2>개인동작${practice ? ` <span class="pd-practice">연습</span>` : ""}</h2>
     <div class="pd-hud">
       <span id="pd-count"></span>
       <span id="pd-miss"></span>
@@ -987,6 +989,26 @@ function startPersonal() {
     cleanup();
 
     const max = PERSONAL.beats * 2;
+    const cleared = misses < PERSONAL.maxMiss;
+    const summary = `${cleared ? `${PERSONAL.beats}동작 완주!` : `${Math.min(current + 1, PERSONAL.beats)}번째 동작에서 중단`} · 완벽 ${perfects} · 성공 ${goods} · 최고 ${bestCombo}연속`;
+
+    if (practice) {
+      showModal(`
+        <div class="big">${icon(score >= 50 ? "medalGold" : score >= 35 ? "medalSilver" : "medalBronze", 64)}</div>
+        <h2>${score}점 / ${max}점</h2>
+        <p>${summary}</p>
+        <p class="help">연습 모드라 기록과 보상은 남지 않아요.</p>
+        <div class="modal-buttons">
+          <button class="btn gray" data-close>그만하기</button>
+          <button class="btn" id="pd-again">다시 하기</button>
+        </div>
+      `);
+      document.getElementById("pd-again").addEventListener("click", () => startPersonal(true));
+      if (score >= 50) { FX.play("great"); FX.confetti(60); }
+      else FX.play(score >= 35 ? "success" : "fail");
+      return;
+    }
+
     const xp = addXp(Math.round(score * (3 + state.level * 1.5)));
     const drillGain = Math.floor(score / 6);
     const spiritGain = score >= 50 ? 3 : score >= 40 ? 1 : 0;
@@ -1003,12 +1025,11 @@ function startPersonal() {
     const gains = [`경험치 +${xp}`];
     if (drillGain) gains.push(`제식 +${drillGain}`);
     if (spiritGain) gains.push(`정신력 +${spiritGain}`);
-    const cleared = misses < PERSONAL.maxMiss;
 
     showModal(`
       <div class="big">${icon(score >= 50 ? "medalGold" : score >= 35 ? "medalSilver" : "medalBronze", 64)}</div>
       <h2>${score}점 / ${max}점</h2>
-      <p>${cleared ? `${PERSONAL.beats}동작 완주!` : `${Math.min(current + 1, PERSONAL.beats)}번째 동작에서 중단`} · 완벽 ${perfects} · 성공 ${goods} · 최고 ${bestCombo}연속</p>
+      <p>${summary}</p>
       <p class="reward">${gains.join(" · ")}</p>
       <div class="modal-buttons"><button class="btn" data-close>확인</button></div>
     `, showPendingLevelUp);

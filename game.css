@@ -990,3 +990,15 @@ a.btn {
 @keyframes pd-flash-gold { from { background: #d4a017; transform: translate(-50%, -50%) scale(1.25); } }
 @keyframes pd-flash-green { from { background: #3fb950; transform: translate(-50%, -50%) scale(1.15); } }
 @keyframes pd-flash-red { from { background: #c0392b; border-color: #c0392b; } }
+
+.pd-practice {
+  display: inline-block;
+  vertical-align: middle;
+  margin-left: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(212, 160, 23, 0.15);
+  border: 1px solid rgba(212, 160, 23, 0.5);
+  color: #d4a017;
+  font-size: 12px;
+}

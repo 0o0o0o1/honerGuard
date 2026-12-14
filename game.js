@@ -1557,10 +1557,17 @@ save();
 fillStaticIcons();
 render();
 
-showSongNotice(() => {
-  if (!state.name) askName();
-  else checkAttendance();
-});
+// 연습 링크: game.html?practice=personal → 개인동작을 바로 연습 (기록·보상 없음)
+const practiceGame = new URLSearchParams(location.search).get("practice");
+
+if (practiceGame === "personal") {
+  startPersonal(true);
+} else {
+  showSongNotice(() => {
+    if (!state.name) askName();
+    else checkAttendance();
+  });
+}
 
 // 1초마다 체력 회복과 날짜 변경 확인
 setInterval(() => {
