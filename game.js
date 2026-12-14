@@ -1435,6 +1435,30 @@ function toast(text) {
 // 이름 정하기 (처음 시작할 때)
 // ==================================================
 
+// 관리자(테스트) 계정: 이름을 이 이름으로 하면 모든 것이 만렙이 돼요
+const ADMIN_NAME = "김병장";
+
+function makeAdmin() {
+  state.level = MAX_LEVEL;
+  state.xp = 0;
+  state.examsPassed = RANKS.filter(r => r.exam).length;
+  ITEMS.forEach(item => { state.items[item.id] = MAX_ITEM_LEVEL; });
+  state.points = 999999;
+  state.drill = Math.max(state.drill, 999);
+  state.spirit = Math.max(state.spirit, 999);
+  const st = state.stats;
+  st.bestLevel = MAX_LEVEL;
+  st.spinBest = 10;
+  st.tossBest = 20;
+  st.personalBest = PERSONAL.beats * 2;
+  st.success = Math.max(st.success, 150);
+  st.events = Math.max(st.events, 150);
+  st.trainings = Math.max(st.trainings, 300);
+  st.stretchWins = Math.max(st.stretchWins, 20);
+  st.stretchPerfect = Math.max(st.stretchPerfect, 10);
+  fillStamina();
+}
+
 function askName(isRename = false) {
   showModal(`
     <div class="big">${icon("tiger", 80)}</div>
@@ -1452,10 +1476,17 @@ function askName(isRename = false) {
       return;
     }
     state.name = name;
+    const admin = name === ADMIN_NAME;
+    if (admin) makeAdmin();
     save();
     render();
     closeModal();
-    if (!isRename) {
+    if (admin) {
+      toast(`충성! ${name}님, 관리자 계정입니다 (모든 것이 만렙)`);
+      FX.play("fanfare");
+      FX.confetti();
+      if (!isRename) checkAttendance();
+    } else if (!isRename) {
       toast(`충성! ${name} 이병, 입대를 환영합니다`);
       checkAttendance();
     }
