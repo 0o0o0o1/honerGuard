@@ -1107,3 +1107,156 @@ a.btn {
 .stats .command-stat { display: none; }
 .stats.nco { grid-template-columns: repeat(4, 1fr); }
 .stats.nco .command-stat { display: block; }
+
+/* ===== 간부 미니게임 공통: 병사 격자 ===== */
+.cd-grid {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0 10px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  background: #1a1d16;
+}
+.cd-cell {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  padding: 2px 0;
+  background: transparent;
+  border: 2px solid transparent;
+  border-radius: 10px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.cd-cell svg { display: block; pointer-events: none; }
+.cd-cell.fidget svg { animation: cd-fidget 0.5s ease-in-out; }
+@keyframes cd-fidget {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  25% { transform: translateY(-3px) rotate(-3deg); }
+  50% { transform: translateY(0) rotate(3deg); }
+  75% { transform: translateY(-2px) rotate(-2deg); }
+}
+.cd-cell.found { border-color: #3fb950; background: rgba(63, 185, 80, 0.12); }
+.cd-cell.missed { border-color: #c0392b; background: rgba(192, 57, 43, 0.12); }
+.cd-cell i {
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 6px;
+  opacity: 0;
+  pointer-events: none;
+}
+.cd-cell i.hit, .cd-cell i.bad, .cd-cell i.miss { opacity: 1; animation: cd-pop 0.6s ease-out forwards; }
+.cd-cell i.stay { animation: none; opacity: 1; }
+.cd-cell i.hit { background: #3fb950; color: #fff; }
+.cd-cell i.bad { background: #c0392b; color: #fff; }
+.cd-cell i.miss { background: #555; color: #fff; }
+@keyframes cd-pop {
+  0% { opacity: 0; transform: translate(-50%, 6px) scale(0.8); }
+  20% { opacity: 1; transform: translate(-50%, 0) scale(1.05); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -6px); }
+}
+
+/* ===== 구령 지휘 ===== */
+.cm-squad {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  padding: 10px 0 4px;
+  border-radius: 12px;
+  background: #1a1d16;
+}
+.cm-man svg { display: block; transform-origin: 50% 90%; }
+.cm-man.move svg { animation: cm-move 0.35s ease-out both; animation-delay: inherit; }
+.cm-man.drop svg { animation: cm-drop 0.5s ease-out both; animation-delay: inherit; }
+@keyframes cm-move {
+  0% { transform: translateY(0); }
+  40% { transform: translateY(-6px) scale(1.04); }
+  100% { transform: translateY(0); }
+}
+@keyframes cm-drop {
+  0% { transform: rotate(0); }
+  50% { transform: rotate(-12deg); }
+  100% { transform: rotate(0); }
+}
+.cm-call {
+  min-height: 36px;
+  margin: 8px 0 4px;
+  font-size: 26px;
+  font-weight: 900;
+  color: #e9e4d0;
+}
+.cm-call.perfect { color: #d4a017; }
+.cm-call.good { color: #3fb950; }
+.cm-call.miss { color: #f66; }
+.cm-beats {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 4px;
+  margin: 6px 0 8px;
+}
+.cm-beats span {
+  padding: 8px 0;
+  border-radius: 8px;
+  background: #222;
+  border: 2px solid #333;
+  color: #666;
+  font-size: 11px;
+  font-weight: 700;
+  transition: background 0.05s;
+}
+.cm-beats span.count { color: #888; }
+.cm-beats span.target { border-color: #d4a017; color: #d4a017; }
+.cm-beats span.now { background: #e9e4d0; color: #111; }
+.cm-beats span.target.now { background: #d4a017; color: #111; }
+
+/* ===== 당직 순찰 ===== */
+.pt-room {
+  position: relative;
+  margin: 8px 0 10px;
+  padding: 12px;
+  border-radius: 12px;
+  background: #2a2a2a;
+  overflow: hidden;
+  touch-action: none;
+  cursor: none;
+}
+.pt-beds {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 16px;
+}
+.pt-bed { position: relative; }
+.pt-bed svg { display: block; }
+.pt-bed i {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  white-space: nowrap;
+  font-style: normal;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 6px;
+  opacity: 0;
+}
+.pt-bed i.hit, .pt-bed i.bad { opacity: 1; animation: cd-pop 0.7s ease-out forwards; }
+.pt-bed i.hit { background: #3fb950; color: #fff; }
+.pt-bed i.bad { background: #c0392b; color: #fff; }
+.pt-dark {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}

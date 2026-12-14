@@ -81,7 +81,27 @@ const MINI_REWARDS = {
 
 // ratio: 0~1 (점수 / 만점)
 // 경험치·제식은 점수 비율만큼, 포상점수는 절반 이상부터(만점이면 1.5배), 정신력은 80% 이상일 때
+// 간부 전용 미니게임 보상 (만점 기준). from = 해금 계급 단계, 계급이 하나 오를 때마다 ×1.4
+const NCO_GAME_REWARDS = {
+  crackdown: { from: 4, xp: 1500, points: 500,  drill: 4, spirit: 3, command: 8 },
+  command:   { from: 5, xp: 2600, points: 850,  drill: 6, spirit: 3, command: 12 },
+  inspect:   { from: 6, xp: 3800, points: 1200, drill: 6, spirit: 4, command: 16 },
+  patrol:    { from: 7, xp: 5200, points: 1700, drill: 6, spirit: 5, command: 20 }
+};
+
 function miniReward(game, ratio) {
+  const nco = NCO_GAME_REWARDS[game];
+  if (nco) {
+    const m = 1 + Math.max(0, rankTier() - nco.from) * 0.4;
+    ratio = Math.max(0, Math.min(1, ratio));
+    return {
+      xp: Math.round(nco.xp * m * ratio),
+      points: ratio >= 0.5 ? Math.round(nco.points * m * ratio * (ratio >= 1 ? 1.5 : 1)) : 0,
+      drill: Math.floor(nco.drill * ratio),
+      spirit: ratio >= 0.8 ? nco.spirit : 0,
+      command: Math.floor(nco.command * ratio)
+    };
+  }
   const table = MINI_REWARDS[game];
   const tier = rankTier();
   const base = table[Math.min(3, tier)] || table.filter(Boolean).pop();
@@ -104,6 +124,7 @@ function giveMiniReward(game, ratio, extra = {}) {
   state.stats.pointsEarned += rw.points;
   state.drill += rw.drill;
   state.spirit += spirit;
+  state.command += rw.command || 0;
 
   const gains = [];
   if (extra.heal) gains.push(`체력 +${extra.heal}`);
@@ -111,6 +132,7 @@ function giveMiniReward(game, ratio, extra = {}) {
   if (rw.points) gains.push(`포상 +${rw.points}점`);
   if (rw.drill) gains.push(`제식 +${rw.drill}`);
   if (spirit) gains.push(`정신력 +${spirit}`);
+  if (rw.command) gains.push(`지휘력 +${rw.command}`);
   return gains.join(" · ");
 }
 
@@ -152,6 +174,17 @@ function diff(game, key) {
   return MINI_DIFF[game][key][Math.min(3, rankTier())];   // 간부는 병장 난이도
 }
 
+// 간부 미니게임 설정
+const CRACKDOWN = { unlockLevel: 19, cost: 30, time: 25 };   // 하사: 스트레칭 단속
+const COMMANDO  = { unlockLevel: 23, cost: 35, rounds: 8 };  // 중사: 구령 지휘
+const INSPECT   = { unlockLevel: 28, cost: 40, rounds: 5 };  // 상사: 복장 검열
+const PATROL    = { unlockLevel: 33, cost: 45, time: 30 };   // 원사: 당직 순찰
+
+// 간부 미니게임 안에서의 난이도 단계 (해금 계급 0 → 원사까지 올라갈수록 1, 2, 3)
+function ncoStep(fromTier) {
+  return Math.max(0, Math.min(3, rankTier() - fromTier));
+}
+
 const MINIGAMES = [
   {
     id: "stretch", icon: "stretch", name: "몰래 스트레칭", unlockLevel: STRETCH.unlockLevel,
@@ -176,6 +209,30 @@ const MINIGAMES = [
     desc: () => `빨라지는 박자에 맞춰 총 돌리기! "동작 그만"엔 참기 · 체력 ${PERSONAL.cost} · 최고 ${state.stats.personalBest}/${PERSONAL.beats * 2}점<br>${maxRewardText("personal")}`,
     canPlay: () => state.stamina >= PERSONAL.cost,
     start: () => startPersonal()
+  },
+  {
+    id: "crackdown", nco: true, icon: "stretch", name: "스트레칭 단속", unlockLevel: CRACKDOWN.unlockLevel,
+    desc: () => `대열 속 몰래 스트레칭하는 병사를 잡아라! 체력 ${CRACKDOWN.cost} · 최고 ${state.stats.crackdownBest}명<br>${maxRewardText("crackdown")}`,
+    canPlay: () => state.stamina >= CRACKDOWN.cost,
+    start: () => startCrackdown()
+  },
+  {
+    id: "command", nco: true, icon: "megaphone", name: "구령 지휘", unlockLevel: COMMANDO.unlockLevel,
+    desc: () => `예령·동령을 박자에 맞춰! 체력 ${COMMANDO.cost} · 최고 ${state.stats.commandBest}/${COMMANDO.rounds * 4}점<br>${maxRewardText("command")}`,
+    canPlay: () => state.stamina >= COMMANDO.cost,
+    start: () => startCommand()
+  },
+  {
+    id: "inspect", nco: true, icon: "clipboard", name: "복장 검열", unlockLevel: INSPECT.unlockLevel,
+    desc: () => `복장 불량 병사를 찾아라! 체력 ${INSPECT.cost} · 최고 ${state.stats.inspectBest}명<br>${maxRewardText("inspect")}`,
+    canPlay: () => state.stamina >= INSPECT.cost,
+    start: () => startInspect()
+  },
+  {
+    id: "patrol", nco: true, icon: "lock", name: "당직 순찰", unlockLevel: PATROL.unlockLevel,
+    desc: () => `손전등으로 몰래 폰 하는 병사를 잡아라! 체력 ${PATROL.cost} · 최고 ${state.stats.patrolBest}명<br>${maxRewardText("patrol")}`,
+    canPlay: () => state.stamina >= PATROL.cost,
+    start: () => startPatrol()
   }
 ];
 
@@ -187,7 +244,8 @@ function stretchPlaysToday() {
 function renderMinigames() {
   let html = `<div class="section-title">특별 훈련 (미니게임)</div>`;
 
-  html += MINIGAMES.map(g => {
+  // 간부 미니게임은 간부가 되기 전엔 안 보여요 (반전이 들키지 않게)
+  html += MINIGAMES.filter(g => !g.nco || isNco()).map(g => {
     const locked = state.level < g.unlockLevel;
     return `
       <div class="action ${locked ? "locked" : ""}">
@@ -1153,5 +1211,603 @@ function startPersonal(practice = false) {
   myBtn.addEventListener("pointerdown", press);
   myBtn.addEventListener("contextmenu", e => e.preventDefault());
   document.addEventListener("keydown", key);
+  requestAnimationFrame(tick);
+}
+
+
+// ==================================================
+// 간부 미니게임 공통
+// ==================================================
+
+// 병사 그림 (크기와 복장 상태를 바꿀 수 있어요)
+// opt: { w, stretch, hatTilt, glove(짝짝이), noBelt, boots(흰 전투화) }
+function soldierSvg(opt = {}) {
+  const w = opt.w || 56;
+  const h = Math.round(w * 80 / 60);
+  const glove = (x, y, dark) => `<circle cx="${x}" cy="${y}" r="3.6" fill="${dark ? "#3a3a3a" : "#fff"}"/>`;
+  const arms = opt.stretch
+    ? `<rect x="10" y="10" width="7" height="26" rx="3" fill="#e9e4d0" transform="rotate(-25 13 36)"/>
+       <rect x="43" y="10" width="7" height="26" rx="3" fill="#e9e4d0" transform="rotate(25 47 36)"/>
+       ${glove(8, 9)}${glove(52, 9)}`
+    : `<rect x="9" y="36" width="7" height="22" rx="3" fill="#e9e4d0"/>
+       <rect x="44" y="36" width="7" height="22" rx="3" fill="#e9e4d0"/>
+       ${glove(12.5, 59)}${glove(47.5, 59, opt.glove)}`;
+  const hat = `<g ${opt.hatTilt ? 'transform="rotate(-22 30 19)"' : ""}>
+      <path d="M18 19a12 12 0 0 1 24 0z" fill="#fff" stroke="#cfd3d6"/>
+      <rect x="16" y="18" width="28" height="3" rx="1.5" fill="#cfd3d6"/>
+    </g>`;
+  return `<svg width="${w}" height="${h}" viewBox="0 0 60 80" aria-hidden="true">
+    <rect x="18" y="64" width="9" height="14" fill="${opt.boots ? "#e9e4d0" : "#1a1a1a"}"/>
+    <rect x="33" y="64" width="9" height="14" fill="#1a1a1a"/>
+    <rect x="15" y="34" width="30" height="32" rx="6" fill="#e9e4d0"/>
+    ${opt.noBelt ? "" : `<rect x="15" y="50" width="30" height="4" fill="#d4a017"/>`}
+    ${arms}
+    <circle cx="30" cy="23" r="10" fill="#e0b48a"/>
+    <circle cx="26.5" cy="24" r="1.4" fill="#222"/>
+    <circle cx="33.5" cy="24" r="1.4" fill="#222"/>
+    ${hat}
+    ${opt.stretch ? `<path d="M26 29q4 3 8 0" stroke="#7a3b2a" stroke-width="1.5" fill="none"/>` : `<path d="M27 29h6" stroke="#7a3b2a" stroke-width="1.5"/>`}
+  </svg>`;
+}
+
+// 결과 창 (간부 미니게임 공통)
+function ncoResult(game, title, score, maxText, ratio, detail, statKey) {
+  state.stats[statKey] = Math.max(state.stats[statKey] || 0, score);
+  const gainText = giveMiniReward(game, ratio);
+  trackDaily("train");
+  save();
+  render();
+  showModal(`
+    <div class="big">${icon(ratio >= 0.85 ? "medalGold" : ratio >= 0.6 ? "medalSilver" : "medalBronze", 64)}</div>
+    <h2>${title} ${maxText}</h2>
+    <p>${detail}</p>
+    <p class="reward">${gainText}</p>
+    <div class="modal-buttons"><button class="btn" data-close>확인</button></div>
+  `, showPendingLevelUp);
+  if (ratio >= 0.85) { FX.play("great"); FX.confetti(60); }
+  else FX.play(ratio >= 0.6 ? "success" : "fail");
+}
+
+
+// ==================================================
+// ⑤ 스트레칭 단속 (하사)
+// 이번엔 내가 간부! 대열 속에서 몰래 기지개 켜는 병사를 탭해서 잡아요.
+// 몸만 살짝 들썩이는 병사(속임수)나 가만히 있는 병사를 누르면 오인 단속.
+// ==================================================
+
+function startCrackdown() {
+  if (state.level < CRACKDOWN.unlockLevel || !useStamina(CRACKDOWN.cost)) return;
+  save();
+  render();
+
+  const step = ncoStep(4);
+  const COLS = 4;
+  const ROWS = step >= 2 ? 4 : 3;
+  const N = COLS * ROWS;
+
+  showModal(`
+    <h2>스트레칭 단속</h2>
+    <div class="pd-hud"><span id="cd-time">${CRACKDOWN.time}초</span><span id="cd-score">단속 0</span></div>
+    <div class="cd-grid" style="grid-template-columns: repeat(${COLS}, 1fr)">
+      ${Array.from({ length: N }, (_, i) => `<button class="cd-cell" data-i="${i}">${soldierSvg({ w: ROWS === 4 ? 44 : 52 })}<i></i></button>`).join("")}
+    </div>
+    <div class="spin-msg" id="cd-msg">기지개 켜는 병사를 탭! 들썩이는 건 속임수</div>
+  `, null, { closeOnBackground: false });
+
+  const $ = id => document.getElementById(id);
+  const cells = [...document.querySelectorAll(".cd-cell")];
+  const myGrid = document.querySelector(".cd-grid");
+  const svgW = ROWS === 4 ? 44 : 52;
+
+  // 병사 상태: idle / stretch / fidget
+  const st = cells.map(() => ({ mode: "idle", until: 0 }));
+  let caught = 0, wrong = 0, missed = 0, total = 0;
+  let start = performance.now();
+  let nextSpawn = 0.8;
+  let ended = false;
+
+  const now = () => (performance.now() - start) / 1000;
+
+  function setMode(i, mode, dur) {
+    st[i].mode = mode;
+    st[i].until = now() + dur;
+    cells[i].firstChild.outerHTML = soldierSvg({ w: svgW, stretch: mode === "stretch" });
+    cells[i].classList.toggle("fidget", mode === "fidget");
+  }
+
+  function mark(i, text, cls) {
+    const tag = cells[i].querySelector("i");
+    tag.textContent = text;
+    tag.className = cls;
+    setTimeout(() => { if (tag) tag.className = ""; }, 600);
+  }
+
+  function updateHud() {
+    $("cd-score").textContent = `단속 ${caught}${wrong ? ` · 오인 ${wrong}` : ""}`;
+  }
+
+  function spawn() {
+    const free = st.map((x, i) => x.mode === "idle" ? i : -1).filter(i => i >= 0);
+    if (!free.length) return;
+    const i = free[Math.floor(Math.random() * free.length)];
+    const t = now();
+    // 일정 확률로 들썩이기 속임수
+    if (Math.random() < 0.18 + step * 0.06) {
+      setMode(i, "fidget", 0.5);
+      return;
+    }
+    total++;
+    const window = Math.max(0.5, 1.25 - t * 0.02 - step * 0.12);
+    setMode(i, "stretch", window);
+  }
+
+  cells.forEach((cell, i) => cell.addEventListener("pointerdown", e => {
+    e.preventDefault();
+    if (ended) return;
+    if (st[i].mode === "stretch") {
+      caught++;
+      setMode(i, "idle", 0);
+      mark(i, "잡았다!", "hit");
+      FX.play("catch");
+    } else {
+      wrong++;
+      mark(i, "오인!", "bad");
+      FX.play("fail");
+      FX.shake();
+    }
+    updateHud();
+  }));
+
+  function tick() {
+    if (ended) return;
+    if (!document.body.contains(myGrid)) return;
+    const t = now();
+    const left = CRACKDOWN.time - t;
+    $("cd-time").textContent = Math.ceil(Math.max(0, left)) + "초";
+
+    st.forEach((x, i) => {
+      if (x.mode !== "idle" && t >= x.until) {
+        if (x.mode === "stretch") {
+          missed++;
+          mark(i, "놓침", "miss");
+        }
+        setMode(i, "idle", 0);
+      }
+    });
+
+    if (t >= nextSpawn) {
+      spawn();
+      // 시간이 지날수록 자주, 가끔 두 명이 동시에
+      if (t > 10 && Math.random() < 0.25 + step * 0.1) spawn();
+      nextSpawn = t + Math.max(0.45, 1.3 - t * 0.03 - step * 0.12) * (0.7 + Math.random() * 0.6);
+    }
+
+    if (left <= 0) return finish();
+    requestAnimationFrame(tick);
+  }
+
+  function finish() {
+    ended = true;
+    const score = Math.max(0, caught - wrong);
+    const ratio = total ? score / total : 0;
+    ncoResult("crackdown", "단속", score, `${score}명 / ${total}명`, ratio,
+      `잡음 ${caught} · 놓침 ${missed} · 오인 단속 ${wrong}`, "crackdownBest");
+  }
+
+  updateHud();
+  requestAnimationFrame(tick);
+}
+
+
+// ==================================================
+// ⑥ 구령 지휘 (중사)
+// "하나 둘 셋 넷" 다음 마디에서, 표시된 박자에 예령(받들어—)과 동령(총!)을 탭!
+// 둘 다 정확하면 병사들이 칼같이 일제히, 어긋나면 제각각 움직여요.
+// 한 회 최대 4점 (예령 2 + 동령 2), 8회.
+// ==================================================
+
+const COMMAND_CALLS = [
+  ["받들어", "총"], ["세워", "총"], ["앞에", "총"], ["우로 어깨", "총"],
+  ["좌로 어깨", "총"], ["검사", "총"], ["받들어", "총"], ["세워", "총"]
+];
+
+function startCommand() {
+  if (state.level < COMMANDO.unlockLevel || !useStamina(COMMANDO.cost)) return;
+  save();
+  render();
+
+  const step = ncoStep(5);
+  showModal(`
+    <h2>구령 지휘</h2>
+    <div class="pd-hud"><span id="cm-round"></span><span id="cm-score">0점</span></div>
+    <div class="cm-squad" id="cm-squad">
+      ${Array.from({ length: 5 }, () => `<div class="cm-man">${soldierSvg({ w: 50 })}</div>`).join("")}
+    </div>
+    <div class="cm-call" id="cm-call">준비</div>
+    <div class="cm-beats" id="cm-beats">
+      ${Array.from({ length: 8 }, (_, i) => `<span data-b="${i}">${["하나", "둘", "셋", "넷"][i % 4]}</span>`).join("")}
+    </div>
+    <div class="spin-msg" id="cm-msg">금색 박자에 맞춰 탭! (예령 → 동령)</div>
+    <button class="btn spin-btn" id="cm-btn">구령!</button>
+  `, null, { closeOnBackground: false });
+
+  const $ = id => document.getElementById(id);
+  const myBtn = $("cm-btn");
+  const dots = [...document.querySelectorAll("#cm-beats span")];
+  const men = [...document.querySelectorAll(".cm-man")];
+
+  const PERFECT = 60, GOOD = 130, WINDOW = 230;   // ms
+  let round = 0, total = 0, perfects = 0, roundScore = 0;
+  let beatGap = 0, t0 = 0, targets = [], ended = false, call = null;
+
+  function setupRound() {
+    round++;
+    roundScore = 0;
+    call = COMMAND_CALLS[(round - 1) % COMMAND_CALLS.length];
+    // 회차와 계급이 오를수록 빨라져요
+    beatGap = Math.max(0.36, 0.62 - round * 0.022 - step * 0.04);
+    // 4회차부터 박자 위치가 바뀌어요 (1·3박 → 2·4박 또는 1·4박)
+    const pairs = round < 4 ? [[0, 2]] : [[0, 2], [1, 3], [0, 3], [1, 2]];
+    const [a, b] = pairs[Math.floor(Math.random() * pairs.length)];
+    t0 = performance.now() / 1000 + 0.5;
+    targets = [
+      { beat: 4 + a, time: t0 + (4 + a) * beatGap, done: false, word: call[0] + "—" },
+      { beat: 4 + b, time: t0 + (4 + b) * beatGap, done: false, word: call[1] + "!" }
+    ];
+    dots.forEach((d, i) => {
+      d.className = i === targets[0].beat || i === targets[1].beat ? "target" : i < 4 ? "count" : "";
+    });
+    $("cm-round").textContent = `${round} / ${COMMANDO.rounds}회 · ${call[0]}${call[1]}`;
+    $("cm-call").textContent = "준비";
+    men.forEach(m => { m.className = "cm-man"; m.style.animationDelay = ""; });
+  }
+
+  function judge(target, dt) {
+    const ad = Math.abs(dt);
+    const pts = ad <= PERFECT ? 2 : ad <= GOOD ? 1 : 0;
+    target.done = true;
+    target.pts = pts;
+    roundScore += pts;
+    total += pts;
+    if (pts === 2) perfects++;
+    $("cm-call").textContent = target.word;
+    $("cm-call").className = "cm-call " + (pts === 2 ? "perfect" : pts === 1 ? "good" : "miss");
+    $("cm-msg").textContent = pts === 2 ? "칼박자!" : pts === 1 ? (dt < 0 ? "조금 빠름" : "조금 늦음") : "박자 놓침!";
+    $("cm-msg").className = "spin-msg " + (pts === 2 ? "perfect" : pts === 1 ? "good" : "miss");
+    FX.play(pts === 2 ? "perfect" : pts === 1 ? "catch" : "drop");
+    $("cm-score").textContent = `${total}점`;
+  }
+
+  function squadMove() {
+    // 둘 다 정확: 일제히 / 조금 어긋남: 물결 / 엉망: 제각각
+    const kind = roundScore >= 4 ? "sync" : roundScore >= 2 ? "wave" : "mess";
+    men.forEach((m, i) => {
+      m.className = "cm-man move";
+      m.style.animationDelay = kind === "sync" ? "0s" : kind === "wave" ? `${i * 0.06}s` : `${Math.random() * 0.35}s`;
+      if (kind === "mess" && i === 2) m.classList.add("drop");
+    });
+    if (kind === "mess") FX.shake();
+  }
+
+  function press(e) {
+    if (e) e.preventDefault();
+    if (ended) return;
+    const t = performance.now() / 1000;
+    const target = targets.find(x => !x.done);
+    if (!target) return;
+    const dt = (t - target.time) * 1000;
+    if (dt < -WINDOW) return;            // 너무 일찍: 무시
+    judge(target, dt);
+    if (targets.every(x => x.done)) squadMove();
+  }
+
+  function tick() {
+    if (ended || !document.body.contains(myBtn)) return;
+    const t = performance.now() / 1000;
+    const beat = Math.floor((t - t0) / beatGap);
+    dots.forEach((d, i) => d.classList.toggle("now", i === beat));
+
+    // 지나간 목표는 0점 처리
+    targets.forEach(x => {
+      if (!x.done && (t - x.time) * 1000 > WINDOW) {
+        judge(x, WINDOW + 1);
+        if (targets.every(y => y.done)) squadMove();
+      }
+    });
+
+    if (beat >= 9) {
+      if (round >= COMMANDO.rounds) return finish();
+      setupRound();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function finish() {
+    ended = true;
+    const max = COMMANDO.rounds * 4;
+    ncoResult("command", "구령", total, `${total}점 / ${max}점`, total / max,
+      `칼박자 ${perfects}번 / ${COMMANDO.rounds * 2}번`, "commandBest");
+  }
+
+  myBtn.addEventListener("pointerdown", press);
+  const key = e => { if (e.code === "Space" && !e.repeat && document.body.contains(myBtn)) press(e); };
+  document.addEventListener("keydown", key);
+  setupRound();
+  requestAnimationFrame(tick);
+}
+
+
+// ==================================================
+// ⑦ 복장 검열 (상사)
+// 사열 대열에서 복장 불량(모자 삐뚤어짐, 장갑 짝짝이, 허리띠 없음, 전투화 색)을 찾아 탭!
+// 멀쩡한 병사를 지적하면 -1점, 시간 -1초. 5회.
+// ==================================================
+
+const DEFECTS = [
+  { key: "hatTilt", name: "모자" },
+  { key: "glove", name: "장갑" },
+  { key: "noBelt", name: "허리띠" },
+  { key: "boots", name: "전투화" }
+];
+
+function startInspect() {
+  if (state.level < INSPECT.unlockLevel || !useStamina(INSPECT.cost)) return;
+  save();
+  render();
+
+  const step = ncoStep(6);
+  const COLS = step >= 1 ? 4 : 3;
+  const ROWS = step >= 2 ? 4 : 3;
+  const N = COLS * ROWS;
+  const svgW = COLS === 4 ? 46 : 56;
+
+  showModal(`
+    <h2>복장 검열</h2>
+    <div class="pd-hud"><span id="in-round"></span><span id="in-time"></span></div>
+    <div class="cd-grid" id="in-grid" style="grid-template-columns: repeat(${COLS}, 1fr)"></div>
+    <div class="spin-msg" id="in-msg">복장 불량을 모두 찾아라!</div>
+  `, null, { closeOnBackground: false });
+
+  const $ = id => document.getElementById(id);
+  const grid = $("in-grid");
+  let round = 0, found = 0, wrong = 0, totalDefects = 0;
+  let timeLeft = 0, last = 0, people = [], ended = false, roundOver = false;
+
+  function setupRound() {
+    round++;
+    roundOver = false;
+    timeLeft = Math.max(5, 9 - step * 1 - round * 0.4);
+    const count = Math.min(N - 2, 2 + Math.floor(round / 2) + step);
+    const idx = [...Array(N).keys()].sort(() => Math.random() - 0.5).slice(0, count);
+    people = Array.from({ length: N }, (_, i) => {
+      const defect = idx.includes(i) ? DEFECTS[Math.floor(Math.random() * DEFECTS.length)] : null;
+      return { defect, found: false };
+    });
+    totalDefects += count;
+    grid.innerHTML = people.map((p, i) => `
+      <button class="cd-cell" data-i="${i}">${soldierSvg({ w: svgW, ...(p.defect ? { [p.defect.key]: true } : {}) })}<i></i></button>
+    `).join("");
+    [...grid.children].forEach((cell, i) => cell.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      tap(i, cell);
+    }));
+    $("in-round").textContent = `${round} / ${INSPECT.rounds}회 · 불량 ${count}명`;
+    $("in-msg").textContent = "복장 불량을 모두 찾아라!";
+    $("in-msg").className = "spin-msg";
+    last = performance.now();
+  }
+
+  function tap(i, cell) {
+    if (ended || roundOver) return;
+    const p = people[i];
+    const tag = cell.querySelector("i");
+    if (p.found) return;
+    if (p.defect) {
+      p.found = true;
+      found++;
+      cell.classList.add("found");
+      tag.textContent = p.defect.name + " 불량!";
+      tag.className = "hit stay";
+      FX.play("catch");
+      if (people.every(x => !x.defect || x.found)) endRound(true);
+    } else {
+      wrong++;
+      timeLeft -= 1;
+      tag.textContent = "이상 없음";
+      tag.className = "bad";
+      setTimeout(() => { tag.className = ""; }, 600);
+      FX.play("fail");
+      FX.shake();
+    }
+  }
+
+  function endRound(clear) {
+    roundOver = true;
+    if (!clear) {
+      // 못 찾은 불량 보여 주기
+      people.forEach((p, i) => {
+        if (p.defect && !p.found) {
+          const cell = grid.children[i];
+          cell.classList.add("missed");
+          const tag = cell.querySelector("i");
+          tag.textContent = p.defect.name;
+          tag.className = "miss stay";
+        }
+      });
+    }
+    $("in-msg").textContent = clear ? "전원 적발! 이상 무!" : "시간 종료!";
+    $("in-msg").className = "spin-msg " + (clear ? "perfect" : "miss");
+    if (clear) FX.play("success");
+    setTimeout(() => {
+      if (!document.body.contains(grid)) return;
+      if (round >= INSPECT.rounds) finish();
+      else setupRound();
+    }, 1100);
+  }
+
+  function tick(now) {
+    if (ended || !document.body.contains(grid)) return;
+    const dt = Math.min(0.1, (now - last) / 1000);
+    last = now;
+    if (!roundOver) {
+      timeLeft -= dt;
+      $("in-time").textContent = Math.ceil(Math.max(0, timeLeft)) + "초";
+      if (timeLeft <= 0) endRound(false);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function finish() {
+    ended = true;
+    const score = Math.max(0, found - wrong);
+    ncoResult("inspect", "검열", score, `${score}명 / ${totalDefects}명`, totalDefects ? score / totalDefects : 0,
+      `적발 ${found} · 놓침 ${totalDefects - found} · 잘못 지적 ${wrong}`, "inspectBest");
+  }
+
+  setupRound();
+  requestAnimationFrame(tick);
+}
+
+
+// ==================================================
+// ⑧ 당직 순찰 (원사)
+// 불 꺼진 생활관. 화면을 문질러 손전등을 비추고,
+// 불빛 안에서 몰래 폰 하는 병사가 보이면 "잡아!" 버튼.
+// 빈 곳을 단속하면 자는 병사를 깨워서 -1점.
+// ==================================================
+
+function bedSvg(phone) {
+  return `<svg viewBox="0 0 80 46" width="100%" aria-hidden="true">
+    <rect x="2" y="6" width="76" height="38" rx="5" fill="#3b3326"/>
+    <rect x="6" y="10" width="20" height="14" rx="4" fill="#d9d2bf"/>
+    <circle cx="16" cy="17" r="6.5" fill="#e0b48a"/>
+    <rect x="22" y="12" width="52" height="28" rx="5" fill="#4b5f3f"/>
+    <path d="M26 20h44M26 28h44" stroke="#3d4e33" stroke-width="2"/>
+    ${phone ? `<rect x="22" y="12" width="9" height="13" rx="2" fill="#bfe6ff"/>
+      <circle cx="22" cy="17" r="16" fill="#7cc8ff" opacity="0.35"/>` : ""}
+  </svg>`;
+}
+
+function startPatrol() {
+  if (state.level < PATROL.unlockLevel || !useStamina(PATROL.cost)) return;
+  save();
+  render();
+
+  const COLS = 2, ROWS = 4;
+  const N = COLS * ROWS;
+
+  showModal(`
+    <h2>당직 순찰</h2>
+    <div class="pd-hud"><span id="pt-time">${PATROL.time}초</span><span id="pt-score">0명</span></div>
+    <div class="pt-room" id="pt-room">
+      <div class="pt-beds">${Array.from({ length: N }, (_, i) => `<div class="pt-bed" data-i="${i}">${bedSvg(false)}<i></i></div>`).join("")}</div>
+      <div class="pt-dark" id="pt-dark"></div>
+    </div>
+    <div class="spin-msg" id="pt-msg">화면을 문질러 손전등! 폰 불빛이 보이면 잡아!</div>
+    <button class="btn spin-btn" id="pt-btn">잡아!</button>
+  `, null, { closeOnBackground: false });
+
+  const $ = id => document.getElementById(id);
+  const room = $("pt-room");
+  const dark = $("pt-dark");
+  const beds = [...room.querySelectorAll(".pt-bed")];
+  const myBtn = $("pt-btn");
+  const RADIUS = 62;
+
+  const st = beds.map(() => ({ phone: false, until: 0 }));
+  let light = { x: room.clientWidth / 2, y: room.clientHeight / 2 };
+  let caught = 0, woke = 0, missed = 0, total = 0, ended = false;
+  const start = performance.now();
+  let nextSpawn = 1.2;
+  const now = () => (performance.now() - start) / 1000;
+
+  function drawLight() {
+    dark.style.background = `radial-gradient(circle ${RADIUS + 18}px at ${light.x}px ${light.y}px,
+      rgba(0,0,0,0) 0, rgba(0,0,0,0) ${RADIUS}px, rgba(4,6,12,0.95) ${RADIUS + 18}px)`;
+  }
+
+  function moveLight(e) {
+    const r = room.getBoundingClientRect();
+    light = { x: Math.max(0, Math.min(r.width, e.clientX - r.left)), y: Math.max(0, Math.min(r.height, e.clientY - r.top)) };
+    drawLight();
+  }
+  room.addEventListener("pointerdown", e => { e.preventDefault(); moveLight(e); try { room.setPointerCapture(e.pointerId); } catch (err) {} });
+  room.addEventListener("pointermove", e => { e.preventDefault(); moveLight(e); });
+
+  function lit(i) {
+    const rr = room.getBoundingClientRect();
+    const b = beds[i].getBoundingClientRect();
+    const cx = b.left - rr.left + b.width * 0.25;   // 얼굴(베개) 쪽
+    const cy = b.top - rr.top + b.height * 0.4;
+    return Math.hypot(cx - light.x, cy - light.y) <= RADIUS;
+  }
+
+  function setPhone(i, on, dur = 0) {
+    st[i].phone = on;
+    st[i].until = now() + dur;
+    beds[i].firstChild.outerHTML = bedSvg(on);
+  }
+
+  function mark(i, text, cls) {
+    const tag = beds[i].querySelector("i");
+    tag.textContent = text;
+    tag.className = cls;
+    setTimeout(() => { tag.className = ""; }, 700);
+  }
+
+  function press(e) {
+    if (e) e.preventDefault();
+    if (ended) return;
+    const hits = st.map((x, i) => x.phone && lit(i) ? i : -1).filter(i => i >= 0);
+    if (hits.length) {
+      hits.forEach(i => { caught++; setPhone(i, false); mark(i, "폰 압수!", "hit"); });
+      FX.play("whistle");
+      $("pt-msg").textContent = "현장 적발!";
+      $("pt-msg").className = "spin-msg perfect";
+    } else {
+      woke++;
+      const near = beds.findIndex((_, i) => lit(i));
+      if (near >= 0) mark(near, "zzZ… 네?!", "bad");
+      FX.play("fail");
+      FX.shake();
+      $("pt-msg").textContent = "자는 병사를 깨웠다…";
+      $("pt-msg").className = "spin-msg miss";
+    }
+    $("pt-score").textContent = `${caught}명${woke ? ` · 깨움 ${woke}` : ""}`;
+  }
+
+  function tick() {
+    if (ended || !document.body.contains(myBtn)) return;
+    const t = now();
+    const left = PATROL.time - t;
+    $("pt-time").textContent = Math.ceil(Math.max(0, left)) + "초";
+
+    st.forEach((x, i) => {
+      if (x.phone && t >= x.until) { missed++; setPhone(i, false); }
+    });
+
+    if (t >= nextSpawn) {
+      const free = st.map((x, i) => x.phone ? -1 : i).filter(i => i >= 0);
+      if (free.length) {
+        const i = free[Math.floor(Math.random() * free.length)];
+        total++;
+        setPhone(i, true, Math.max(1.1, 2.4 - t * 0.03));
+      }
+      nextSpawn = t + Math.max(0.7, 1.8 - t * 0.03) * (0.7 + Math.random() * 0.6);
+    }
+
+    if (left <= 0) return finish();
+    requestAnimationFrame(tick);
+  }
+
+  function finish() {
+    ended = true;
+    const score = Math.max(0, caught - woke);
+    ncoResult("patrol", "순찰", score, `${score}명 / ${total}명`, total ? score / total : 0,
+      `적발 ${caught} · 놓침 ${missed} · 깨운 병사 ${woke}`, "patrolBest");
+  }
+
+  myBtn.addEventListener("pointerdown", press);
+  drawLight();
   requestAnimationFrame(tick);
 }

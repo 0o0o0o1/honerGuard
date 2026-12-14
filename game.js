@@ -307,6 +307,10 @@ function newState(name = "") {
       tossDrops: 0,
       personals: 0,
       personalBest: 0,
+      crackdownBest: 0,
+      commandBest: 0,
+      inspectBest: 0,
+      patrolBest: 0,
       events: 0,
       success: 0,
       great: 0,
@@ -364,6 +368,7 @@ function cleanState(raw) {
     drill: num(raw.drill, 5),
     spirit: num(raw.spirit, 5),
     command: num(raw.command, 0),
+    admin: raw.admin === true,
     createdAt: num(raw.createdAt, base.createdAt),
     lastRegen: num(raw.lastRegen, base.lastRegen, 0, Date.now()),
     items: {},
@@ -473,6 +478,7 @@ function itemBonus(key) {
 }
 
 function maxStamina() {
+  if (state.admin) return 1000;     // 관리자 계정
   return BASE_STAMINA + state.staminaBonus + itemBonus("staminaBonus");
 }
 
@@ -1561,6 +1567,10 @@ function renderRecord() {
       ${box("rifle", "총 돌리기 최고", s.spinBest + " / 10점")}
       ${box("toss", "던져잡기 최고", s.tossBest + " / 20점")}
       ${box("personal", "개인동작 최고", s.personalBest + " / 60점")}
+      ${isNco() ? box("stretch", "스트레칭 단속 최고", s.crackdownBest + "명") : ""}
+      ${isNco() ? box("megaphone", "구령 지휘 최고", s.commandBest + " / 32점") : ""}
+      ${isNco() ? box("clipboard", "복장 검열 최고", s.inspectBest + "명") : ""}
+      ${isNco() ? box("lock", "당직 순찰 최고", s.patrolBest + "명") : ""}
       ${box("stretch", "몰래 스트레칭", fmt(s.stretchWins) + "회 성공")}
       ${box("fail", "떨어뜨린 총", fmt(s.tossDrops) + "번")}
       ${box("pennant", "행사 출동", fmt(s.events) + "회")}
@@ -1659,11 +1669,12 @@ function toast(text) {
 const ADMIN_NAMES = { "김병장": 18, "김원사": MAX_LEVEL };
 
 function makeAdmin(level) {
+  state.admin = true;          // 최대 체력 1000
   state.level = level;
   state.xp = level >= MAX_LEVEL ? 0 : xpNeeded(level);
   state.examsPassed = RANKS.indexOf(getRank(level));
   ITEMS.forEach(item => { state.items[item.id] = MAX_ITEM_LEVEL; });
-  state.points = 999999;
+  state.points = 10000;
   state.drill = Math.max(state.drill, 999);
   state.spirit = Math.max(state.spirit, 999);
   if (level >= NCO_START) state.command = Math.max(state.command, 999);
@@ -1700,6 +1711,7 @@ function askName(isRename = false) {
     const adminLevel = ADMIN_NAMES[name];
     const admin = !!adminLevel;
     if (admin) makeAdmin(adminLevel);
+    else state.admin = false;    // 관리자 이름에서 바꾸면 관리자 해제
     save();
     render();
     closeModal();
