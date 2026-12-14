@@ -21,8 +21,8 @@ const MAX_ITEM_LEVEL = 10;         // 장비 최대 강화 단계
 // 실제 호봉 체계: 이병 1~3호봉, 일병 1~6호봉, 상병 1~6호봉, 병장 1~3호봉
 const RANKS = [
   { name: "이병", from: 1,  to: 3,  bars: 1, exam: { drill: 15, spirit: 10, success: 3 } },
-  { name: "일병", from: 4,  to: 9,  bars: 2, exam: { drill: 45, spirit: 30, success: 20, spinBest: 5 } },
-  { name: "상병", from: 10, to: 15, bars: 3, exam: { drill: 100, spirit: 65, success: 60, spinBest: 6 } },
+  { name: "일병", from: 4,  to: 9,  bars: 2, exam: { drill: 45, spirit: 30, success: 20, spinBest: 6 } },
+  { name: "상병", from: 10, to: 15, bars: 3, exam: { drill: 100, spirit: 65, success: 60, tossBest: 18 } },
   { name: "병장", from: 16, to: 18, bars: 4, exam: null }
 ];
 
@@ -30,7 +30,8 @@ const EXAM_NAMES = {
   drill: "제식",
   spirit: "정신력",
   success: "행사 성공 (누적)",
-  spinBest: "총 돌리기 최고점"
+  spinBest: "총 돌리기 최고점",
+  tossBest: "던져잡기 최고점"
 };
 
 // 다음 호봉까지 필요한 경험치 (레벨 = 이병 1호봉부터 센 순서)
@@ -137,6 +138,7 @@ const MEDALS = [
   { id: "success30",   icon: "medalSilver", name: "행사 베테랑",      desc: "행사 성공 30회",        points: 300,  check: s => s.stats.success >= 30 },
   { id: "success150",  icon: "medalGold", name: "행사의 신",        desc: "행사 성공 150회",       points: 1000, check: s => s.stats.success >= 150 },
   { id: "great10",     icon: "medalSilver", name: "박수갈채",        desc: "대성공 10회",           points: 400,  check: s => s.stats.great >= 10 },
+  { id: "spin7",       icon: "medalBronze", name: "손목 스냅",        desc: "총 돌리기 7점 이상",     points: 200,  check: s => s.stats.spinBest >= 7 },
   { id: "spin10",      icon: "medalSilver", name: "칼각 총 돌리기",   desc: "총 돌리기 10점 만점",    points: 300,  check: s => s.stats.spinBest >= 10 },
   { id: "rank2",       icon: "medalBronze", name: "일병 진급",        desc: "일병 달성",            points: 100,  check: s => s.stats.bestLevel >= RANKS[1].from },
   { id: "rank3",       icon: "medalSilver", name: "상병 진급",        desc: "상병 달성",            points: 300,  check: s => s.stats.bestLevel >= RANKS[2].from },
@@ -145,6 +147,7 @@ const MEDALS = [
   { id: "stretch_p10", icon: "medalGold",   name: "투명 인간",        desc: "한 번도 안 걸리고 10회",   points: 800,  check: s => s.stats.stretchPerfect >= 10 },
   { id: "personal50", icon: "medalGold",   name: "개인동작의 정석",   desc: "개인동작 50점 이상",       points: 1500, check: s => s.stats.personalBest >= 50 },
   { id: "toss18",      icon: "medalGold",   name: "던져잡기 달인",     desc: "던져잡기 18점 이상",       points: 1000, check: s => s.stats.tossBest >= 18 },
+  { id: "toss20",      icon: "medalGold",   name: "하늘이 내린 손",    desc: "던져잡기 20점 만점",       points: 2000, check: s => s.stats.tossBest >= 20 },
   { id: "upgrade5",    icon: "medalSilver", name: "장비 관리병",      desc: "장비 하나를 +5 강화",    points: 400,  check: s => Object.values(s.items).some(lv => lv >= 5) },
   { id: "upgrade10",   icon: "medalGold", name: "광택의 달인",      desc: "장비 하나를 +10 강화",   points: 1500, check: s => Object.values(s.items).some(lv => lv >= 10) },
   { id: "attend7",     icon: "medalBronze", name: "개근",            desc: "일일 점호 7일 연속",     points: 300,  check: s => s.attendance.best >= 7 },
@@ -455,7 +458,8 @@ function examRequirements() {
     drill: totalDrill(),
     spirit: totalSpirit(),
     success: state.stats.success,
-    spinBest: state.stats.spinBest
+    spinBest: state.stats.spinBest,
+    tossBest: state.stats.tossBest
   };
 
   return Object.entries(exam).map(([key, need]) => ({
