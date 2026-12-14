@@ -26,13 +26,13 @@ const RANKS = [
   { name: "일병", from: 4,  to: 9,  bars: 2, exam: { drill: 45, spirit: 30, success: 20, spinBest: 6 } },
   { name: "상병", from: 10, to: 15, bars: 3, exam: { drill: 100, spirit: 65, success: 60, tossBest: 18 } },
   { name: "병장", from: 16, to: 18, bars: 4, exam: {}, sign: true },
-  { name: "하사", from: 19, to: 22, chevrons: 1, nco: true, examTitle: "장기복무 선발",
+  { name: "하사", from: 19, to: 22, pay: 500, chevrons: 1, nco: true, examTitle: "장기복무 선발",
     exam: { drill: 220, spirit: 150, command: 30, success: 120 } },
-  { name: "중사", from: 23, to: 27, chevrons: 2, nco: true,
+  { name: "중사", from: 23, to: 27, pay: 800, chevrons: 2, nco: true,
     exam: { drill: 320, spirit: 220, command: 80, success: 200 } },
-  { name: "상사", from: 28, to: 32, chevrons: 3, nco: true,
+  { name: "상사", from: 28, to: 32, pay: 1200, chevrons: 3, nco: true,
     exam: { drill: 450, spirit: 300, command: 150, success: 300 } },
-  { name: "원사", from: 33, to: 36, chevrons: 3, star: true, nco: true, exam: null }
+  { name: "원사", from: 33, to: 36, pay: 1700, chevrons: 3, star: true, nco: true, exam: null }
 ];
 
 const EXAM_NAMES = {
@@ -155,7 +155,12 @@ const ITEMS = [
   { id: "patch",  icon: "tiger", name: "호랑이 마크 휘장",  level: 6,  price: 450,  bonus: { staminaBonus: 8 } },
   { id: "helmet", icon: "helmet", name: "백철모",           level: 10, price: 700,  bonus: { drill: 6 } },
   { id: "sword",  icon: "sword", name: "예도",             level: 13, price: 1200, bonus: { drill: 6, spirit: 5 } },
-  { id: "rifle",  icon: "rifle", name: "크롬 의장 소총",    level: 16, price: 2000, bonus: { drill: 12 } }
+  { id: "rifle",  icon: "rifle", name: "크롬 의장 소총",    level: 16, price: 2000, bonus: { drill: 12 } },
+  // 간부 보급 (하사가 되어야 보여요)
+  { id: "dress",    icon: "uniform",  name: "간부 정복",   level: 19, price: 3000, bonus: { spirit: 6, command: 1 }, nco: true },
+  { id: "baton",    icon: "baton",    name: "지휘봉",      level: 21, price: 4500, bonus: { command: 3 }, nco: true },
+  { id: "epaulet",  icon: "epaulet",  name: "금색 견장",   level: 25, price: 6500, bonus: { drill: 6, command: 3 }, nco: true },
+  { id: "ncoSword", icon: "ncoSword", name: "간부 예도",   level: 29, price: 9000, bonus: { drill: 10, spirit: 6, command: 4 }, nco: true }
 ];
 
 // 강화 비용: +1(구매)은 정가, 그 뒤로는 단계마다 1.5배씩 비싸져요
@@ -178,6 +183,18 @@ const DAILY_MISSIONS = [
   { id: "event",   icon: "pennant", name: "행사 출동 3회",  goal: 3, points: 50 },
   { id: "success", icon: "check", name: "행사 성공 2회",  goal: 2, points: 60 }
 ];
+const NCO_DAILY_MISSIONS = [
+  { id: "train", icon: "dumbbell",  name: "교육·연습 5회",  goal: 5, points: 60,  xp: 600 },
+  { id: "event", icon: "pennant",   name: "행사 지휘 3회",  goal: 3, points: 100, xp: 900 },
+  { id: "paper", icon: "clipboard", name: "행정 업무 3건",  goal: 3, points: 80,  xp: 800 },
+  { id: "duty",  icon: "duty",      name: "당직 근무",      goal: 1, points: 150, xp: 1500 }
+];
+const ALL_MISSION_IDS = ["train", "event", "success", "paper", "duty"];
+
+function currentMissions() {
+  return isNco() ? NCO_DAILY_MISSIONS : DAILY_MISSIONS;
+}
+
 const DAILY_ALL_BONUS = 50;   // 3개 모두 끝내면 추가 포상 + 체력 회복
 
 // 훈장 (한 번 받으면 전역해도 유지돼요)
@@ -202,11 +219,13 @@ const MEDALS = [
   { id: "toss18",      icon: "medalGold",   name: "던져잡기 마스터",     desc: "던져잡기 20점 만점",       points: 1000, check: s => s.stats.tossBest >= 20 },
   { id: "upgrade5",    icon: "medalSilver", name: "장비 관리병",      desc: "장비 하나를 +5 강화",    points: 400,  check: s => Object.values(s.items).some(lv => lv >= 5) },
   { id: "upgrade10",   icon: "medalGold", name: "광택의 달인",      desc: "장비 하나를 +10 강화",   points: 1500, check: s => Object.values(s.items).some(lv => lv >= 10) },
+  { id: "duty10",      icon: "medalSilver", name: "당직 사관",        desc: "당직 근무 10회",         points: 1500, check: s => s.stats.duties >= 10, secret: true },
+  { id: "dutyPerfect", icon: "medalGold", name: "이상 무!",          desc: "당직 근무 5/5 완벽 대처", points: 2000, check: s => s.stats.dutyPerfect >= 1, secret: true },
   { id: "attend7",     icon: "medalBronze", name: "개근",            desc: "일일 점호 7일 연속",     points: 300,  check: s => s.attendance.best >= 7 },
   { id: "attend30",    icon: "medalGold", name: "한 달 개근",       desc: "일일 점호 30일 연속",    points: 1500, check: s => s.attendance.best >= 30 }
 ];
 
-const BONUS_NAMES = { drill: "제식", spirit: "정신력", staminaBonus: "최대 체력" };
+const BONUS_NAMES = { drill: "제식", spirit: "정신력", command: "지휘력", staminaBonus: "최대 체력" };
 
 // 의장용 소총 그림 (이모티콘 대신 직접 그림, 나머지 그림은 icons.js)
 function rifleSvg(size = 30) {
@@ -268,7 +287,7 @@ function yesterdayKey() {
 }
 
 function newDaily() {
-  return { date: dateKey(), progress: { train: 0, event: 0, success: 0, stretch: 0 }, claimed: {}, bought: {} };
+  return { date: dateKey(), progress: { train: 0, event: 0, success: 0, stretch: 0, paper: 0, duty: 0 }, claimed: {}, bought: {} };
 }
 
 
@@ -311,6 +330,9 @@ function newState(name = "") {
       commandBest: 0,
       inspectBest: 0,
       patrolBest: 0,
+      papers: 0,
+      duties: 0,
+      dutyPerfect: 0,
       events: 0,
       success: 0,
       great: 0,
@@ -420,7 +442,7 @@ function cleanState(raw) {
       s.daily.progress[key] = int(d.progress && d.progress[key], 0);
     });
     if (d.claimed && typeof d.claimed === "object") {
-      [...DAILY_MISSIONS.map(m => m.id), "all"].forEach(id => {
+      [...ALL_MISSION_IDS, "all"].forEach(id => {
         if (d.claimed[id]) s.daily.claimed[id] = true;
       });
     }
@@ -889,7 +911,7 @@ function claimDaily(id) {
   const d = state.daily;
 
   if (id === "all") {
-    const allDone = DAILY_MISSIONS.every(m => d.claimed[m.id]);
+    const allDone = currentMissions().every(m => d.claimed[m.id]);
     if (!allDone || d.claimed.all) return;
     d.claimed.all = true;
     const pts = Math.round(DAILY_ALL_BONUS * (1 + state.level / 6));
@@ -904,14 +926,14 @@ function claimDaily(id) {
     return;
   }
 
-  const m = DAILY_MISSIONS.find(x => x.id === id);
+  const m = currentMissions().find(x => x.id === id);
   if (!m || d.claimed[id] || d.progress[id] < m.goal) return;
 
   d.claimed[id] = true;
   const pts = dailyReward(m);
   state.points += pts;
   state.stats.pointsEarned += pts;
-  const xp = addXp(m.points);
+  const xp = addXp(m.xp || m.points);
 
   save();
   render();
@@ -920,6 +942,12 @@ function claimDaily(id) {
     FX.play("buy");
     FX.float(`+${pts}점`, "points", "#d4a017");
   }
+}
+
+// 간부 봉급: 계급 기본급 + 호봉 + 연속 출근 수당
+function salary(streak = state.attendance.streak) {
+  const base = getRank().pay || 0;
+  return base + hobong() * 60 + Math.min(streak, 7) * 40;
 }
 
 // 하루 첫 접속 때 일일 점호 (연속 출석일수만큼 포상이 커져요)
@@ -932,13 +960,27 @@ function checkAttendance() {
   a.best = Math.max(a.best, a.streak);
   a.last = today;
 
-  const pts = 20 + Math.min(a.streak, 7) * 10;
+  const nco = isNco();
+  const pts = nco ? salary() : 20 + Math.min(a.streak, 7) * 10;
   state.points += pts;
   state.stats.pointsEarned += pts;
   fillStamina();
   checkDailyReset();
   save();
   render();
+
+  if (nco) {
+    showModal(`
+      <div class="big">${icon("wallet", 64)}</div>
+      <h2>봉급 지급</h2>
+      <p>"${getRank().name} ${escapeHtml(state.name)}, 오늘도 수고 많다."</p>
+      <p class="reward">${a.streak}일 연속 출근 · 봉급 +${fmt(pts)}점 · 체력 모두 회복</p>
+      <p class="help">계급·호봉이 오를수록, 연속으로 출근할수록 봉급이 많아져요</p>
+      <div class="modal-buttons"><button class="btn" data-close>감사합니다!</button></div>
+    `);
+    FX.play("buy");
+    return true;
+  }
 
   showModal(`
     <div class="big">${icon("megaphone", 64)}</div>
@@ -951,6 +993,153 @@ function checkAttendance() {
   return true;
 }
 
+
+
+// ==================================================
+// 간부 업무: 행정 업무, 당직 근무
+// ==================================================
+
+const PAPER_COST = 15;
+const DUTY_COST = 40;
+
+const PAPERS = [
+  "휴가 신청서 결재", "탄약 불출 대장 확인", "행사 계획서 작성", "병사 상담 일지 작성",
+  "보급품 수불 대장 정리", "근무표 작성", "의장 장비 점검표 작성", "외출 명단 보고",
+  "행사 결과 보고서 작성", "교육 훈련 일지 정리"
+];
+
+// 당직 상황: [상황, 잘한 대처, 잘못한 대처]
+const DUTY_EVENTS = [
+  ["00:40 대대 당직사령 확인 전화가 울린다.", "바로 받아서 \"이상 무\" 보고", "자는 척하고 안 받는다"],
+  ["01:20 생활관에서 휴대폰 불빛이 보인다.", "조용히 다가가 확인한다", "나도 폰을 꺼낸다"],
+  ["02:10 불침번이 꾸벅꾸벅 졸고 있다.", "깨워서 근무 교대 시간 확인", "옆에서 같이 존다"],
+  ["02:50 행정반에 PX 냉동치킨 냄새가 퍼진다.", "냄새의 출처를 추적한다", "한 조각 얻어먹는다"],
+  ["03:30 탄약고 경계 근무자 교대 시간이다.", "교대 인원과 장비를 직접 확인", "알아서 했겠지 하고 넘긴다"],
+  ["04:10 상황실로 긴급 전파 메시지가 왔다.", "지침대로 즉시 전파", "아침에 한꺼번에 보고"],
+  ["04:40 의장대대 창고 문이 살짝 열려 있다.", "안을 확인하고 잠근다", "바람 때문이겠지"],
+  ["05:20 기상 40분 전, 오늘은 큰 행사 날이다.", "행사 준비물을 미리 점검", "기상 나팔을 일찍 튼다"],
+  ["03:00 신병이 잠이 안 온다며 찾아왔다.", "잠깐 이야기를 들어준다", "\"군대가 원래 그래\"로 끝"],
+  ["01:50 화장실에서 이상한 소리가 난다.", "손전등을 들고 확인한다", "못 들은 걸로 한다"]
+];
+
+function ncoWorkMult() {
+  return 1 + 0.5 * Math.max(0, RANKS.indexOf(getRank()) - 4);
+}
+
+function ncoWorkHtml() {
+  const d = state.daily;
+  const dutyDone = d.progress.duty >= 1;
+  return `
+    <div class="section-title">간부 업무</div>
+    <div class="action">
+      <div class="icon">${icon("stamp", 30)}</div>
+      <div class="info">
+        <div class="title">행정 업무</div>
+        <div class="desc">서류 한 건 처리 · 체력 ${PAPER_COST} · 경험치 ${fmt(paperXp())} · 포상 ${fmt(paperPoints())}점 · 정신력 +1</div>
+      </div>
+      <button class="btn" data-paper ${state.stamina < PAPER_COST ? "disabled" : ""}>처리</button>
+    </div>
+    <div class="action ${dutyDone ? "done" : ""}">
+      <div class="icon">${icon("duty", 30)}</div>
+      <div class="info">
+        <div class="title">당직 근무</div>
+        <div class="desc">하루 한 번 · 체력 ${DUTY_COST} · 밤사이 상황 5개에 대처해요 (지휘력 보상)</div>
+      </div>
+      ${dutyDone
+        ? `<button class="btn gray" disabled>근무 끝</button>`
+        : `<button class="btn" data-duty ${state.stamina < DUTY_COST ? "disabled" : ""}>근무 서기</button>`}
+    </div>
+  `;
+}
+
+function paperXp() { return Math.round(trainingXp() * 2 * ncoWorkMult()); }
+function paperPoints() { return Math.round(40 * ncoWorkMult()); }
+
+function doPaperwork() {
+  if (!isNco()) return;
+  if (!useStamina(PAPER_COST)) return;
+  const doc = PAPERS[Math.floor(Math.random() * PAPERS.length)];
+  const pts = paperPoints();
+  state.points += pts;
+  state.stats.pointsEarned += pts;
+  state.spirit += 1;
+  state.stats.papers++;
+  trackDaily("paper");
+  const xp = addXp(paperXp());
+  save();
+  render();
+  if (!showPendingLevelUp()) {
+    toast(`${doc} 완료! 경험치 +${xp} · 포상 +${pts}점`);
+    FX.play("buy");
+    FX.float(`+${xp}`, "xp-bar", "#d4a017");
+  }
+}
+
+function startDuty() {
+  if (!isNco()) return;
+  checkDailyReset();
+  if (state.daily.progress.duty >= 1) return;
+  if (!useStamina(DUTY_COST)) return;
+  // 체력만 쓰고 창을 닫아도 오늘 근무는 시작된 것으로 처리
+  state.daily.progress.duty = 1;
+  save();
+  render();
+
+  const picks = [...DUTY_EVENTS].sort(() => Math.random() - 0.5).slice(0, 5)
+    .sort((a, b) => a[0].localeCompare(b[0]));
+  let i = 0, score = 0;
+  const log = [];
+
+  function step() {
+    if (i >= picks.length) return finish();
+    const [what, good, bad] = picks[i];
+    const opts = Math.random() < 0.5 ? [[good, 1], [bad, 0]] : [[bad, 0], [good, 1]];
+    showModal(`
+      <div class="big">${icon("duty", 56)}</div>
+      <h2>당직 근무 ${i + 1} / ${picks.length}</h2>
+      <p class="duty-what">${what}</p>
+      <div class="duty-opts">
+        ${opts.map(([t, ok]) => `<button class="btn duty-opt" data-ok="${ok}">${t}</button>`).join("")}
+      </div>
+    `, null, { closeOnBackground: false });
+    modalBox.querySelectorAll(".duty-opt").forEach(b => b.addEventListener("click", () => {
+      const ok = b.dataset.ok === "1";
+      if (ok) { score++; FX.play("success"); } else { FX.play("fail"); FX.shake(); }
+      log.push(ok);
+      i++;
+      step();
+    }));
+  }
+
+  function finish() {
+    const m = ncoWorkMult() * (0.4 + 0.12 * score);
+    const xpBase = Math.round(1200 * m);
+    const pts = Math.round(400 * m);
+    const cmd = score + Math.max(0, RANKS.indexOf(getRank()) - 4);
+    state.points += pts;
+    state.stats.pointsEarned += pts;
+    state.command += cmd;
+    state.stats.duties++;
+    if (score === picks.length) state.stats.dutyPerfect++;
+    const xp = addXp(xpBase);
+    save();
+    render();
+    const verdict = score === 5 ? "이상 무! 완벽한 당직이었어요."
+      : score >= 3 ? "무난하게 밤을 넘겼어요."
+      : "다음 날 아침, 대대장님이 찾으신다…";
+    showModal(`
+      <div class="big">${icon(score >= 3 ? "check" : "fail", 56)}</div>
+      <h2>당직 근무 끝</h2>
+      <p class="duty-log">${log.map(ok => icon(ok ? "check" : "fail", 22)).join("")}</p>
+      <p>${verdict}</p>
+      <p class="reward">대처 ${score} / ${picks.length} · 경험치 +${fmt(xp)} · 포상 +${fmt(pts)}점 · 지휘력 +${cmd}</p>
+      <div class="modal-buttons"><button class="btn" data-close>퇴근!</button></div>
+    `, () => showPendingLevelUp());
+    if (score >= 3) { FX.play("great"); if (score === 5) FX.confetti(50); }
+  }
+
+  step();
+}
 
 // ==================================================
 // 훈장
@@ -1420,8 +1609,9 @@ function renderEvents() {
 
 function hasClaimable() {
   const d = state.daily;
-  const dailyReady = DAILY_MISSIONS.some(m => !d.claimed[m.id] && d.progress[m.id] >= m.goal);
-  const allReady = !d.claimed.all && DAILY_MISSIONS.every(m => d.claimed[m.id]);
+  const missions = currentMissions();
+  const dailyReady = missions.some(m => !d.claimed[m.id] && d.progress[m.id] >= m.goal);
+  const allReady = !d.claimed.all && missions.every(m => d.claimed[m.id]);
   return dailyReady || allReady || claimableMedals().length > 0;
 }
 
@@ -1433,13 +1623,15 @@ function renderMissions() {
     <div class="section-title">일일 점호</div>
     <div class="card attend">
       <div><b>${a.streak}일</b> 연속 출석 중 <span class="help">(최고 ${a.best}일)</span></div>
-      <div class="help">매일 처음 들어오면 포상점수와 체력 회복을 받아요.</div>
+      <div class="help">${isNco() ? "매일 처음 들어오면 봉급(포상점수)과 체력 회복을 받아요." : "매일 처음 들어오면 포상점수와 체력 회복을 받아요."}</div>
     </div>
 
     <div class="section-title">오늘의 임무 · 자정에 초기화</div>
   `;
 
-  html += DAILY_MISSIONS.map(m => {
+  if (isNco()) html = html.replace('<div class="section-title">오늘의 임무', ncoWorkHtml() + '<div class="section-title">오늘의 임무');
+
+  html += currentMissions().map(m => {
     const prog = Math.min(d.progress[m.id], m.goal);
     const done = prog >= m.goal;
     const claimed = d.claimed[m.id];
@@ -1454,14 +1646,14 @@ function renderMissions() {
         <div class="info">
           <div class="title">${m.name}</div>
           <div class="mini-bar"><div style="width:${prog / m.goal * 100}%"></div></div>
-          <div class="desc">${prog} / ${m.goal} · 포상 ${dailyReward(m)}점 · 경험치 ${m.points}</div>
+          <div class="desc">${prog} / ${m.goal} · 포상 ${dailyReward(m)}점 · 경험치 ${fmt(m.xp || m.points)}</div>
         </div>
         ${button}
       </div>
     `;
   }).join("");
 
-  const allClaimed = DAILY_MISSIONS.every(m => d.claimed[m.id]);
+  const allClaimed = currentMissions().every(m => d.claimed[m.id]);
   html += `
     <div class="action ${d.claimed.all ? "done" : ""}">
       <div class="icon">${icon("gift", 30)}</div>
@@ -1502,7 +1694,8 @@ function renderMissions() {
 function renderShop() {
   let html = `<div class="section-title">장비 · 사면 계속 적용, 최대 +${MAX_ITEM_LEVEL}까지 강화 · 보유 ${fmt(state.points)}점</div>`;
 
-  html += ITEMS.map(item => {
+  html += ITEMS.filter(item => !item.nco || isNco()).map((item, i, list) => {
+    const header = item.nco && !(list[i - 1] || {}).nco ? `<div class="section-title">간부 보급</div>` : "";
     const lv = itemLevel(item.id);
     const locked = state.level < item.level && lv === 0;
     const cost = upgradeCost(item, lv);
@@ -1518,7 +1711,7 @@ function renderShop() {
     const now = lv > 0 ? `<b class="chance">+${lv}</b> · ${bonusText(item.bonus, lv)}` : bonusText(item.bonus);
     const next = lv > 0 && lv < MAX_ITEM_LEVEL ? `<br>다음 +${lv + 1}: ${bonusText(item.bonus, lv + 1)}` : "";
 
-    return `
+    return header + `
       <div class="action ${locked ? "locked" : ""}">
         <div class="icon">${icon(item.icon, 30)}</div>
         <div class="info">
@@ -1571,6 +1764,8 @@ function renderRecord() {
       ${isNco() ? box("megaphone", "구령 지휘 최고", s.commandBest + " / 32점") : ""}
       ${isNco() ? box("clipboard", "복장 검열 최고", s.inspectBest + "명") : ""}
       ${isNco() ? box("lock", "당직 순찰 최고", s.patrolBest + "명") : ""}
+      ${isNco() ? box("stamp", "행정 업무", fmt(s.papers) + "건") : ""}
+      ${isNco() ? box("duty", "당직 근무", fmt(s.duties) + "회") : ""}
       ${box("stretch", "몰래 스트레칭", fmt(s.stretchWins) + "회 성공")}
       ${box("fail", "떨어뜨린 총", fmt(s.tossDrops) + "번")}
       ${box("pennant", "행사 출동", fmt(s.events) + "회")}
@@ -1673,7 +1868,8 @@ function makeAdmin(level) {
   state.level = level;
   state.xp = level >= MAX_LEVEL ? 0 : xpNeeded(level);
   state.examsPassed = RANKS.indexOf(getRank(level));
-  ITEMS.forEach(item => { state.items[item.id] = MAX_ITEM_LEVEL; });
+  state.items = {};
+  ITEMS.forEach(item => { if (item.level <= level) state.items[item.id] = MAX_ITEM_LEVEL; });
   state.points = 10000;
   state.drill = Math.max(state.drill, 999);
   state.spirit = Math.max(state.spirit, 999);
@@ -1757,6 +1953,8 @@ document.querySelector(".container").addEventListener("click", e => {
   else if (d.consume) buyConsumable(d.consume);
   else if (d.daily) claimDaily(d.daily);
   else if (d.medal) claimMedal(d.medal);
+  else if ("paper" in d) doPaperwork();
+  else if ("duty" in d) startDuty();
   else if ("exam" in d) takeExam();
   else if (d.game) startMinigame(d.game);
   else if ("export" in d) showExportCode();

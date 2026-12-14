@@ -262,6 +262,49 @@ const ICONS = {
     </g>
     <path d="M16 12l4 3" stroke="${C.white}" stroke-width="2" stroke-linecap="round"/>`,
 
+  uniform: `
+    <path d="M10 4l6 4 6-4 6 4-2 8h-3v14H9V16H6L4 8z" fill="#2b3a55"/>
+    <path d="M13 5l3 6 3-6" fill="${C.white}"/>
+    <path d="M16 11v18" stroke="${C.gold}" stroke-width="0.8"/>
+    <circle cx="16" cy="15" r="1.1" fill="${C.gold}"/><circle cx="16" cy="20" r="1.1" fill="${C.gold}"/><circle cx="16" cy="25" r="1.1" fill="${C.gold}"/>
+    <rect x="19" y="13" width="5" height="2" fill="${C.red}"/>`,
+
+  baton: `
+    <rect x="14" y="2" width="4" height="28" rx="2" fill="${C.dark}" transform="rotate(35 16 16)"/>
+    <rect x="13.5" y="2" width="5" height="4" rx="1.5" fill="${C.gold}" transform="rotate(35 16 16)"/>
+    <rect x="13.5" y="26" width="5" height="4" rx="1.5" fill="${C.gold}" transform="rotate(35 16 16)"/>`,
+
+  epaulet: `
+    <path d="M4 12h18a6 6 0 010 12H4z" fill="${C.gold}"/>
+    <path d="M6 24v5M9 24v5M12 24v5M15 24v5M18 24v5M21 24v4" stroke="${C.gold}" stroke-width="1.6"/>
+    <rect x="4" y="14" width="16" height="2" fill="#2b3a55"/>
+    <circle cx="23" cy="18" r="2" fill="${C.white}"/>`,
+
+  ncoSword: `
+    <polygon points="23,3 28,4 27,8 12,23 8,19" fill="${C.white}"/>
+    <line x1="10" y1="21" x2="25" y2="6" stroke="${C.gold}" stroke-width="0.8"/>
+    <rect x="4" y="18" width="10" height="3" rx="1.5" fill="${C.gold}" transform="rotate(45 9 19.5)"/>
+    <rect x="3" y="22" width="3" height="6" rx="1.5" fill="${C.dark}" transform="rotate(45 4.5 25)"/>
+    <circle cx="3.5" cy="28.5" r="2" fill="${C.gold}"/>
+    <path d="M5 26c3 2 1 5-2 4" stroke="${C.red}" stroke-width="1.2" fill="none"/>`,
+
+  wallet: `
+    <rect x="3" y="8" width="26" height="18" rx="3" fill="${C.brown}"/>
+    <rect x="18" y="13" width="11" height="8" rx="2" fill="#6b4320"/>
+    <circle cx="22" cy="17" r="1.6" fill="${C.gold}"/>
+    <rect x="6" y="4" width="16" height="6" rx="1" fill="${C.green}" transform="rotate(-8 14 7)"/>`,
+
+  duty: `
+    <rect x="4" y="10" width="24" height="12" rx="2" fill="${C.red}"/>
+    <rect x="4" y="13" width="24" height="1.2" fill="${C.white}"/>
+    <rect x="4" y="18" width="24" height="1.2" fill="${C.white}"/>
+    <text x="16" y="18.6" font-size="6" font-weight="bold" fill="${C.white}" text-anchor="middle" font-family="sans-serif">당직</text>`,
+
+  stamp: `
+    <rect x="12" y="3" width="8" height="12" rx="3" fill="${C.brown}"/>
+    <rect x="7" y="15" width="18" height="6" rx="1.5" fill="#6b4320"/>
+    <rect x="5" y="25" width="22" height="4" rx="1" fill="none" stroke="${C.red}" stroke-width="1.8"/>`,
+
   medalBronze: medalShape(C.olive, C.bronze),
   medalSilver: medalShape("#2c5aa0", C.silver),
   medalGold: medalShape(C.red, C.gold)

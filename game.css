@@ -1260,3 +1260,9 @@ a.btn {
   z-index: 2;
   pointer-events: none;
 }
+
+/* 당직 근무 */
+.duty-what { font-weight: bold; font-size: 1.05em; margin: 10px 0 14px; }
+.duty-opts { display: flex; flex-direction: column; gap: 8px; }
+.duty-opts .btn { width: 100%; padding: 12px; }
+.duty-log { display: flex; justify-content: center; gap: 4px; }
