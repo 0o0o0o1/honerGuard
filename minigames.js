@@ -49,8 +49,8 @@ const PERSONAL = {
   unlockLevel: 16,      // 병장 1호봉부터
   cost: 25,
   beats: 30,            // 동작 수
-  startInterval: 1.4,   // 처음 박자 간격(초)
-  endInterval: 0.4,     // 마지막 박자 간격(초)
+  startInterval: 1.15,  // 처음 박자 간격(초)
+  endInterval: 0.32,    // 마지막 박자 간격(초)
   perfectMs: 55,        // 이 안에 누르면 완벽 (2점)
   goodMs: 120,          // 이 안에 누르면 성공 (1점)
   maxMiss: 3,           // 3번 실수하면 끝
@@ -170,7 +170,7 @@ const MINIGAMES = [
   },
   {
     id: "personal", icon: "personal", name: "개인동작", unlockLevel: PERSONAL.unlockLevel,
-    desc: () => `빨라지는 박자에 맞춰 탭! "동작 그만"엔 참기 · 체력 ${PERSONAL.cost} · 최고 ${state.stats.personalBest}/${PERSONAL.beats * 2}점<br>${maxRewardText("personal")}`,
+    desc: () => `빨라지는 박자에 맞춰 총 돌리기! "동작 그만"엔 참기 · 체력 ${PERSONAL.cost} · 최고 ${state.stats.personalBest}/${PERSONAL.beats * 2}점<br>${maxRewardText("personal")}`,
     canPlay: () => state.stamina >= PERSONAL.cost,
     start: () => startPersonal()
   }
@@ -895,16 +895,11 @@ function startToss() {
 
 
 // ==================================================
-// ④ 개인동작 (병장)
-// 바깥 링이 줄어들어 가운데 원에 딱 겹치는 순간 탭!
-// 처음엔 느리다가 점점 빨라져요. 완벽 2점, 성공 1점, 30동작 최대 60점.
-// 3번 실수(늦음·헛동작)하면 그 자리에서 끝나요.
+// ④ 개인동작 (병장): 총을 양손으로 빠르게 돌리기
+// 바깥 링이 줄어들어 가운데 원에 딱 겹치는 순간 탭하면 총이 돌아가요.
+// 처음엔 느리다가 점점 빨라져요. 완벽 2점, 성공 1점, 30회 최대 60점.
+// 빨간 "동작 그만!"에는 누르면 안 돼요. 3번 실수하면 그 자리에서 끝나요.
 // ==================================================
-
-const PERSONAL_MOVES = [
-  "차렷", "받들어총", "세워총", "어깨총", "앞에총",
-  "우로어깨총", "좌로어깨총", "세워총", "받들어총", "검사총"
-];
 
 // practice: 연습 모드 (계급·체력 상관없이, 기록·보상 없이)
 function startPersonal(practice = false) {
@@ -923,12 +918,12 @@ function startPersonal(practice = false) {
     </div>
     <div class="pd-stage">
       <div class="pd-move" id="pd-move">준비</div>
-      <div class="pd-target"></div>
+      <div class="pd-target"><div class="pd-rifle" id="pd-rifle">${rifleSvg(64)}</div></div>
       <div class="pd-ring" id="pd-ring"></div>
       <div class="pd-combo" id="pd-combo"></div>
     </div>
-    <div class="spin-msg" id="pd-msg">링이 원에 겹칠 때 탭! 빨간 "동작 그만"엔 참기</div>
-    <button class="btn spin-btn" id="pd-btn">동작!</button>
+    <div class="spin-msg" id="pd-msg">링이 원에 겹칠 때 탭! 빨간 링엔 참기</div>
+    <button class="btn spin-btn" id="pd-btn">돌려!</button>
   `, null, { closeOnBackground: false });
 
   const $ = id => document.getElementById(id);
@@ -967,7 +962,7 @@ function startPersonal(practice = false) {
 
   function updateHud() {
     const n = current < beats.length ? beats[current].n + 1 : PERSONAL.beats;
-    $("pd-count").textContent = `${Math.min(n, PERSONAL.beats)} / ${PERSONAL.beats} 동작`;
+    $("pd-count").textContent = `${Math.min(n, PERSONAL.beats)} / ${PERSONAL.beats}회`;
     let html = "";
     for (let i = 0; i < PERSONAL.maxMiss; i++) html += `<i class="${i < misses ? "on" : ""}">실수</i>`;
     $("pd-miss").innerHTML = html;
@@ -986,6 +981,15 @@ function startPersonal(practice = false) {
     el.classList.remove("pop");
     void el.offsetWidth;
     if (combo >= 3) el.classList.add("pop");
+  }
+
+  // 누를 때마다 가운데 원에서 총이 한 바퀴 (완벽이면 두 바퀴) 돌아요
+  function spinRifle(turns) {
+    const el = $("pd-rifle");
+    if (!el) return;
+    el.classList.remove("turn1", "turn2");
+    void el.offsetWidth;
+    el.classList.add(turns === 2 ? "turn2" : "turn1");
   }
 
   function flashStage(cls) {
@@ -1023,6 +1027,8 @@ function startPersonal(practice = false) {
 
     // 링이 나오기도 전(준비 중)에 누른 건 무시
     if (-diff / 1000 > beat.gap) return;
+
+    spinRifle(!beat.decoy && ad <= PERSONAL.perfectMs ? 2 : 1);
 
     // "동작 그만!"인데 눌렀다
     if (beat.decoy) {
@@ -1082,7 +1088,7 @@ function startPersonal(practice = false) {
       ring.classList.toggle("decoy", beat.decoy);
       const moveEl = $("pd-move");
       moveEl.classList.toggle("decoy", beat.decoy && tt >= LEAD_IN);
-      moveEl.textContent = tt < LEAD_IN ? "준비" : beat.decoy ? "동작 그만!" : PERSONAL_MOVES[beat.n % PERSONAL_MOVES.length];
+      moveEl.textContent = tt < LEAD_IN ? "준비" : beat.decoy ? "동작 그만!" : "";
     }
     requestAnimationFrame(tick);
   }
@@ -1103,7 +1109,7 @@ function startPersonal(practice = false) {
 
     const max = PERSONAL.beats * 2;
     const cleared = misses < PERSONAL.maxMiss;
-    const summary = `${cleared ? `${PERSONAL.beats}동작 완주!` : `${current < beats.length ? beats[current].n + 1 : PERSONAL.beats}번째 동작에서 중단`} · 완벽 ${perfects} · 성공 ${goods} · 최고 ${bestCombo}연속`;
+    const summary = `${cleared ? `${PERSONAL.beats}회 완주!` : `${current < beats.length ? beats[current].n + 1 : PERSONAL.beats}번째에서 중단`} · 완벽 ${perfects} · 성공 ${goods} · 최고 ${bestCombo}연속`;
 
     if (practice) {
       showModal(`

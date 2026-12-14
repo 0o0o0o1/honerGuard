@@ -1004,3 +1004,17 @@ a.btn {
 }
 .pd-ring.decoy { border-color: #e74c3c; box-shadow: 0 0 10px rgba(231, 76, 60, 0.6); }
 .pd-move.decoy { color: #ff6b5b; }
+.pd-rifle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 64px;
+  height: 64px;
+  margin: -32px 0 0 -32px;
+  pointer-events: none;
+}
+.pd-rifle .rifle-svg { display: block; }
+.pd-rifle.turn1 { animation: pd-turn1 0.24s linear; }
+.pd-rifle.turn2 { animation: pd-turn2 0.28s linear; }
+@keyframes pd-turn1 { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@keyframes pd-turn2 { from { transform: rotate(0); } to { transform: rotate(720deg); } }
