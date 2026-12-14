@@ -55,6 +55,16 @@ function trainingXp() {
   return 10 + state.level * 4;
 }
 
+// 제한이 있는 훈련을 이번 복무에서 몇 번 했는지 (늘어난 능력치로 계산)
+function trainingCount(t) {
+  const [key, value] = Object.entries(t.gain)[0];
+  return Math.floor((state[key] || 0) / value);
+}
+
+function trainingMaxed(t) {
+  return !!t.limit && trainingCount(t) >= t.limit;
+}
+
 // 기본 훈련
 const TRAININGS = [
   {
@@ -65,7 +75,8 @@ const TRAININGS = [
   {
     id: "fitness", icon: "dumbbell", name: "체력 단련",
     desc: "연병장 3바퀴. 최대 체력 +3",
-    cost: 10, gain: { staminaBonus: 3 }
+    cost: 10, gain: { staminaBonus: 3 },
+    limit: 200          // 복무 1회당 200번까지 (최대 체력 +600까지)
   },
   {
     id: "mind", icon: "book", name: "정신 교육",
@@ -268,7 +279,7 @@ function cleanState(raw) {
     xp: num(raw.xp, 0),
     points: int(raw.points, 0),
     stamina: num(raw.stamina, BASE_STAMINA),
-    staminaBonus: num(raw.staminaBonus, 0),
+    staminaBonus: num(raw.staminaBonus, 0, 0, 600),   // 체력 단련 200번(+3씩)까지
     drill: num(raw.drill, 5),
     spirit: num(raw.spirit, 5),
     discharges: int(raw.discharges, 0),
@@ -751,7 +762,12 @@ function claimMedal(id) {
 
 function doTraining(id) {
   const t = TRAININGS.find(x => x.id === id);
-  if (!t || !useStamina(t.cost)) return;
+  if (!t) return;
+  if (trainingMaxed(t)) {
+    toast(`${t.name}은 ${t.limit}번까지만 할 수 있어요`);
+    return;
+  }
+  if (!useStamina(t.cost)) return;
 
   Object.entries(t.gain).forEach(([key, value]) => {
     state[key] += value;
@@ -1143,16 +1159,20 @@ function renderTrain() {
 
   html += `<div class="section-title">기본 훈련 · 체력 10 · 경험치 +${trainingXp()}</div>`;
 
-  html += TRAININGS.map(t => `
+  html += TRAININGS.map(t => {
+    const maxed = trainingMaxed(t);
+    const limitText = t.limit ? ` · ${fmt(Math.min(trainingCount(t), t.limit))}/${t.limit}회` : "";
+    return `
     <div class="action">
       <div class="icon">${icon(t.icon, 30)}</div>
       <div class="info">
         <div class="title">${t.name}</div>
-        <div class="desc">${t.desc}</div>
+        <div class="desc">${t.desc}${limitText}</div>
       </div>
-      <button class="btn" data-train="${t.id}" ${state.stamina < t.cost ? "disabled" : ""}>훈련</button>
+      <button class="btn" data-train="${t.id}" ${maxed || state.stamina < t.cost ? "disabled" : ""}>${maxed ? "완료" : "훈련"}</button>
     </div>
-  `).join("");
+  `;
+  }).join("");
 
   html += renderMinigames();     // minigames.js
 
