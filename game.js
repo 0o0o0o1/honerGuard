@@ -145,7 +145,7 @@ const MEDALS = [
   { id: "stretch20",   icon: "medalSilver", name: "근무 요령",        desc: "몰래 스트레칭 20회 성공",  points: 400,  check: s => s.stats.stretchWins >= 20 },
   { id: "stretch_p10", icon: "medalGold",   name: "투명 인간",        desc: "한 번도 안 걸리고 10회",   points: 800,  check: s => s.stats.stretchPerfect >= 10 },
   { id: "personal50", icon: "medalGold",   name: "개인동작의 정석",   desc: "개인동작 50점 이상",       points: 1500, check: s => s.stats.personalBest >= 50 },
-  { id: "toss18",      icon: "medalGold",   name: "던져잡기 달인",     desc: "던져잡기 20점 만점",       points: 1000, check: s => s.stats.tossBest >= 20 },
+  { id: "toss18",      icon: "medalGold",   name: "던져잡기 마스터",     desc: "던져잡기 20점 만점",       points: 1000, check: s => s.stats.tossBest >= 20 },
   { id: "upgrade5",    icon: "medalSilver", name: "장비 관리병",      desc: "장비 하나를 +5 강화",    points: 400,  check: s => Object.values(s.items).some(lv => lv >= 5) },
   { id: "upgrade10",   icon: "medalGold", name: "광택의 달인",      desc: "장비 하나를 +10 강화",   points: 1500, check: s => Object.values(s.items).some(lv => lv >= 10) },
   { id: "attend7",     icon: "medalBronze", name: "개근",            desc: "일일 점호 7일 연속",     points: 300,  check: s => s.attendance.best >= 7 },
