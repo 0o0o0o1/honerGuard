@@ -219,6 +219,7 @@ const MEDALS = [
   { id: "toss18",      icon: "medalGold",   name: "던져잡기 마스터",     desc: "던져잡기 20점 만점",       points: 1000, check: s => s.stats.tossBest >= 20 },
   { id: "upgrade5",    icon: "medalSilver", name: "장비 관리병",      desc: "장비 하나를 +5 강화",    points: 400,  check: s => Object.values(s.items).some(lv => lv >= 5) },
   { id: "upgrade10",   icon: "medalGold", name: "광택의 달인",      desc: "장비 하나를 +10 강화",   points: 1500, check: s => Object.values(s.items).some(lv => lv >= 10) },
+  { id: "honor",       icon: "medalGold",   name: "명예 전역",         desc: "원사 명예 전역 (엔딩)",   points: 10000, secret: true, check: s => s.retired },
   { id: "duty10",      icon: "medalSilver", name: "당직 사관",        desc: "당직 근무 10회",         points: 1500, check: s => s.stats.duties >= 10, secret: true },
   { id: "dutyPerfect", icon: "medalGold", name: "이상 무!",          desc: "당직 근무 5/5 완벽 대처", points: 2000, check: s => s.stats.dutyPerfect >= 1, secret: true },
   { id: "attend7",     icon: "medalBronze", name: "개근",            desc: "일일 점호 7일 연속",     points: 300,  check: s => s.attendance.best >= 7 },
@@ -310,6 +311,8 @@ function newState(name = "") {
     command: 0,            // 지휘력 (간부가 되면 올라가요)
     items: {},             // { 장비id: 강화 단계(1~10) }
     examsPassed: 0,        // 이번 복무에서 통과한 진급 심사 수
+    retired: false,        // 원사 명예 전역(엔딩)을 봤는지
+    retiredAt: 0,
     createdAt: now,
     lastRegen: now,
     medals: {},            // { 훈장id: true }
@@ -391,6 +394,8 @@ function cleanState(raw) {
     spirit: num(raw.spirit, 5),
     command: num(raw.command, 0),
     admin: raw.admin === true,
+    retired: raw.retired === true,
+    retiredAt: num(raw.retiredAt, 0),
     createdAt: num(raw.createdAt, base.createdAt),
     lastRegen: num(raw.lastRegen, base.lastRegen, 0, Date.now()),
     items: {},
@@ -734,6 +739,140 @@ function startSignCeremony() {
 }
 
 
+
+// ==================================================
+// 엔딩: 원사 명예 전역
+// ==================================================
+
+function endingCard() {
+  if (state.retired) {
+    return `
+    <div class="card exam">
+      <div class="exam-title">${icon("medalGold", 22)} 명예 전역 완료</div>
+      <div class="help">부대의 전설, ${escapeHtml(state.name)} 원사. 계속 복무하며 기록을 쌓을 수 있어요.</div>
+      <button class="btn wide" data-diary>복무 일지 보기</button>
+    </div>`;
+  }
+  return `
+    <div class="card exam">
+      <div class="exam-title">${icon("beret", 22)} 명예 전역</div>
+      <div class="help">원사 최고 호봉에 올랐어요. 이제 정말로, 진짜로 전역할 시간이에요.</div>
+      <button class="btn wide" data-ending>명예 전역식 하기</button>
+    </div>`;
+}
+
+function serviceDays(until = Date.now()) {
+  return Math.floor((until - state.createdAt) / 86400000) + 1;
+}
+
+function startEnding() {
+  if (!isMaxLevel()) return;
+  const name = escapeHtml(state.name);
+
+  // ① 명예 전역식
+  showModal(`
+    <div class="big">${icon("medalGold", 72)}</div>
+    <h2>명예 전역식</h2>
+    <p>이병으로 들어와 원사까지.<br><b>${name} 원사</b>의 긴 복무가 오늘 끝납니다.</p>
+    <p class="help">연병장에 후배 의장대원들이 도열해 있어요.</p>
+    <div class="modal-buttons"><button class="btn" id="ed-next">연병장으로</button></div>
+  `, null, { closeOnBackground: false });
+  FX.play("fanfare");
+  document.getElementById("ed-next").addEventListener("click", salute);
+
+  // ② 후배들의 마지막 받들어총
+  function salute() {
+    showModal(`
+      <div class="ending-salute">${[0, 1, 2, 3, 4].map(i => `<span style="animation-delay:${i * 0.12}s">${rifleSvg(34)}</span>`).join("")}</div>
+      <h2>"받들어—총!"</h2>
+      <p>후배들이 일제히 총을 받들어요.<br>총 돌리던 이병 시절이 떠오릅니다.</p>
+      <div class="modal-buttons"><button class="btn" id="ed-next">경례를 받는다</button></div>
+    `, null, { closeOnBackground: false });
+    FX.play("great");
+    document.getElementById("ed-next").addEventListener("click", paper);
+  }
+
+  // ③ 그 서류… 또?
+  function paper() {
+    showModal(`
+      <h2>잠깐!</h2>
+      <p>행정보급관: "원사님, 가시기 전에 서류 하나만 사인 부탁드립니다~"</p>
+      <div class="paper">
+        <div class="paper-title hidden-title">□□□□ 신청서</div>
+        <div class="paper-lines"><i></i><i></i><i></i></div>
+        <div class="paper-row"><span>성명</span><b>${name}</b></div>
+      </div>
+      <p class="help">…어디서 많이 본 장면인데?</p>
+      <div class="modal-buttons">
+        <button class="btn" id="ed-read">이번엔 꼼꼼히 읽는다</button>
+      </div>
+    `, null, { closeOnBackground: false });
+    FX.play("whistle");
+    document.getElementById("ed-read").addEventListener("click", reveal);
+  }
+
+  function reveal() {
+    showModal(`
+      <div class="paper reveal">
+        <div class="paper-title">명예 전역 신청서</div>
+        <div class="paper-lines"><i></i><i></i><i></i></div>
+        <div class="paper-row"><span>성명</span><b>${name}</b></div>
+        <div class="paper-row"><span>계급</span><b>원사</b></div>
+        <div class="stamp">승인</div>
+      </div>
+      <h2>진짜였다.</h2>
+      <p>행정보급관: "하하, 이번엔 진짜 전역 서류입니다.<br>그동안 정말 고생 많으셨습니다, 원사님."</p>
+      <div class="modal-buttons"><button class="btn" id="ed-next">사인한다</button></div>
+    `, null, { closeOnBackground: false });
+    FX.play("success");
+    document.getElementById("ed-next").addEventListener("click", () => {
+      if (!state.retired) {
+        state.retired = true;
+        state.retiredAt = Date.now();
+        save();
+        render();
+      }
+      showServiceDiary(true);
+    });
+  }
+}
+
+// 복무 일지 (엔딩 마지막 화면, 기록 탭에서 다시 보기)
+function showServiceDiary(isEnding) {
+  const s = state.stats;
+  const until = state.retiredAt || Date.now();
+  const medals = MEDALS.filter(m => state.medals[m.id] || (m.id === "honor" && state.retired)).length;
+  const date = t => new Date(t).toLocaleDateString("ko-KR");
+  const row = (label, value) => `<div class="diary-row"><span>${label}</span><b>${value}</b></div>`;
+
+  showModal(`
+    <div class="diary">
+      <div class="diary-title">복무 일지</div>
+      <div class="diary-name">원사 ${escapeHtml(state.name)}</div>
+      ${row("복무 기간", `${date(state.createdAt)} ~ ${date(until)}`)}
+      ${row("총 복무일", `${fmt(serviceDays(until))}일`)}
+      ${row("훈련", `${fmt(s.trainings)}회`)}
+      ${row("행사", `${fmt(s.events)}회 출동 · ${fmt(s.success)}회 성공`)}
+      ${row("대성공", `${fmt(s.great)}회`)}
+      ${row("총 돌리기 / 던져잡기", `${s.spinBest}점 / ${s.tossBest}점`)}
+      ${row("개인동작", `${s.personalBest}점`)}
+      ${row("당직 근무", `${fmt(s.duties)}회`)}
+      ${row("모은 포상점수", `${fmt(s.pointsEarned)}점`)}
+      ${row("훈장", `${medals} / ${MEDALS.length}개`)}
+    </div>
+    ${isEnding ? `
+      <h2>충성!</h2>
+      <p>의장대 키우기를 끝까지 플레이해 주셔서 감사합니다.</p>
+      <p class="help">이 게임을 만든 의장대원도 전역했습니다.<br>훈장 「명예 전역」을 받으러 임무 탭으로 가세요.</p>
+    ` : ""}
+    <div class="modal-buttons"><button class="btn" data-close>${isEnding ? "충성!" : "닫기"}</button></div>
+  `);
+  if (isEnding) {
+    FX.play("fanfare");
+    FX.confetti(160);
+  }
+}
+
 // ==================================================
 // 저장
 // ==================================================
@@ -858,7 +997,7 @@ function showPendingLevelUp() {
         : `${escapeHtml(state.name)} ${rank}, 진급을 축하합니다!`}</p>
       <p>${rankLabel()} · 체력이 모두 회복됐어요</p>
       ${firstNco ? "<p class='reward'>간부 훈련 · 행사 지휘 · 지휘력 해금</p>" : ""}
-      ${isMaxLevel() ? "<p class='reward'>원사 최고 호봉 달성! 부대의 전설이 되었습니다</p>" : ""}
+      ${isMaxLevel() ? "<p class='reward'>원사 최고 호봉 달성! 부대의 전설이 되었습니다</p><p class='help'>훈련 탭에서 명예 전역식을 할 수 있어요</p>" : ""}
       <div class="modal-buttons"><button class="btn" data-close>충성!</button></div>
     `);
     FX.play("fanfare");
@@ -1507,6 +1646,7 @@ function renderStatus() {
 }
 
 function renderExamCard() {
+  if (isMaxLevel()) return endingCard();
   if (!isExamBlocked()) return "";
 
   const rank = getRank();
@@ -1752,6 +1892,12 @@ function renderRecord() {
     `<div><span class="stat-label">${icon(ico, 14)} ${label}</span><b>${value}</b></div>`;
 
   let html = `
+    ${state.retired ? `
+    <div class="card exam">
+      <div class="exam-title">${icon("medalGold", 22)} 명예 전역 완료</div>
+      <div class="help">${new Date(state.retiredAt || Date.now()).toLocaleDateString("ko-KR")} 원사로 명예 전역했어요.</div>
+      <button class="btn wide" data-ending>엔딩 다시 보기</button>
+    </div>` : ""}
     <div class="section-title">복무 기록</div>
     <div class="records">
       ${box("calendar", "복무일", days + "일째")}
@@ -1955,6 +2101,8 @@ document.querySelector(".container").addEventListener("click", e => {
   else if (d.medal) claimMedal(d.medal);
   else if ("paper" in d) doPaperwork();
   else if ("duty" in d) startDuty();
+  else if ("ending" in d) startEnding();
+  else if ("diary" in d) showServiceDiary(false);
   else if ("exam" in d) takeExam();
   else if (d.game) startMinigame(d.game);
   else if ("export" in d) showExportCode();
