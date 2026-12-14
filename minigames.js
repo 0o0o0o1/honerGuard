@@ -50,11 +50,104 @@ const PERSONAL = {
   cost: 25,
   beats: 30,            // 동작 수
   startInterval: 1.4,   // 처음 박자 간격(초)
-  endInterval: 0.45,    // 마지막 박자 간격(초)
-  perfectMs: 70,        // 이 안에 누르면 완벽 (2점)
-  goodMs: 160,          // 이 안에 누르면 성공 (1점)
-  maxMiss: 3            // 3번 실수하면 끝
+  endInterval: 0.4,     // 마지막 박자 간격(초)
+  perfectMs: 55,        // 이 안에 누르면 완벽 (2점)
+  goodMs: 120,          // 이 안에 누르면 성공 (1점)
+  maxMiss: 3,           // 3번 실수하면 끝
+  decoyFrom: 6,         // 이 동작부터 "동작 그만!" 속임수가 나와요
+  decoyChance: 0.2,     // 속임수가 끼어들 확률
+  jitter: 0.12          // 후반부 박자 흔들림(±12%)
 };
+
+// ==================================================
+// 계급별 난이도와 보상
+// 계급 단계: 0=이병, 1=일병, 2=상병, 3=병장
+// 같은 미니게임도 계급이 오를수록 어려워지고, 보상도 커져요.
+// ==================================================
+
+function rankTier() {
+  return Math.max(0, RANKS.indexOf(getRank()));
+}
+
+// 만점일 때 보상 (점수 비율만큼 받아요). null = 아직 못 하는 계급
+const MINI_REWARDS = {
+  //          이병                          일병                                        상병                                         병장
+  stretch:  [{ xp: 30,  points: 10 },       { xp: 70,  points: 20 },                     { xp: 140, points: 35 },                     { xp: 220, points: 50 }],
+  spin:     [null,                          { xp: 180, points: 40,  drill: 4, spirit: 1 }, { xp: 360, points: 90,  drill: 7,  spirit: 2 }, { xp: 600,  points: 150, drill: 10, spirit: 3 }],
+  toss:     [null,                          null,                                        { xp: 520, points: 130, drill: 8,  spirit: 2 }, { xp: 850,  points: 210, drill: 12, spirit: 3 }],
+  personal: [null,                          null,                                        null,                                        { xp: 1200, points: 320, drill: 14, spirit: 4 }]
+};
+
+// ratio: 0~1 (점수 / 만점)
+// 경험치·제식은 점수 비율만큼, 포상점수는 절반 이상부터(만점이면 1.5배), 정신력은 80% 이상일 때
+function miniReward(game, ratio) {
+  const table = MINI_REWARDS[game];
+  const base = table[rankTier()] || table.filter(Boolean).pop();
+  ratio = Math.max(0, Math.min(1, ratio));
+  return {
+    xp: Math.round(base.xp * ratio),
+    points: ratio >= 0.5 ? Math.round(base.points * ratio * (ratio >= 1 ? 1.5 : 1)) : 0,
+    drill: Math.floor((base.drill || 0) * ratio),
+    spirit: ratio >= 0.8 ? (base.spirit || 0) : 0
+  };
+}
+
+// 보상을 실제로 주고, 결과 창에 쓸 글자를 돌려줘요
+function giveMiniReward(game, ratio, extra = {}) {
+  const rw = miniReward(game, ratio);
+  const spirit = rw.spirit + (extra.spirit || 0);
+  const xp = addXp(rw.xp);
+  state.points += rw.points;
+  state.stats.pointsEarned += rw.points;
+  state.drill += rw.drill;
+  state.spirit += spirit;
+
+  const gains = [];
+  if (extra.heal) gains.push(`체력 +${extra.heal}`);
+  gains.push(`경험치 +${xp}`);
+  if (rw.points) gains.push(`포상 +${rw.points}점`);
+  if (rw.drill) gains.push(`제식 +${rw.drill}`);
+  if (spirit) gains.push(`정신력 +${spirit}`);
+  return gains.join(" · ");
+}
+
+function maxRewardText(game) {
+  const rw = miniReward(game, 1);
+  return `만점 시 경험치 ${fmt(rw.xp)} · 포상 ${fmt(rw.points)}`;
+}
+
+// 계급 단계별 난이도
+const MINI_DIFF = {
+  //                       이병   일병   상병   병장
+  stretch: {
+    fill:      [15,   13,    12,    11],     // 1초에 차는 게이지(%)
+    cue:       [1,    0.85,  0.7,   0.55],   // "흠흠" 신호 길이 배수 (작을수록 짧음)
+    fake:      [0.3,  0.35,  0.4,   0.45],   // 헛기침 속임수 확률
+    decay:     [0,    0,     3,     5],      // 쉬는 동안 게이지가 줄어드는 양(%/초)
+    lookLong:  [2.2,  2.5,   2.8,   3.2]     // 간부가 쳐다보는 최대 시간(초)
+  },
+  spin: {
+    widthStart:[0,    16,    13,    11],     // 첫 회차 초록 칸 너비(%)
+    widthMin:  [0,    6,     5,     4],
+    perfect:   [0,    0.24,  0.2,   0.16],   // 초록 칸 중 금색(완벽) 비율
+    speedBase: [0,    110,   130,   150],
+    speedStep: [0,    28,    33,    38],
+    zoneFrom:  [0,    3,     2,     1],      // 이 회차부터 칸이 움직임
+    wobble:    [0,    0,     0.3,   0.45]    // 막대 속도가 출렁이는 정도
+  },
+  toss: {
+    catch:     [0,    0,     26,    22],     // 잡기 범위(px)
+    perfect:   [0,    0,     9,     7],      // 완벽 범위(px)
+    hPerfect:  [0,    0,     4,     3],      // 높이 정확 범위(%)
+    hGood:     [0,    0,     11,    9],      // 높이 괜찮음 범위(%)
+    charge:    [0,    0,     85,    100],    // 힘 차는 속도
+    gravity:   [0,    0,     [1, 1.1], [0.95, 1.3]]   // 떨어지는 속도 배수 (회차마다 랜덤)
+  }
+};
+
+function diff(game, key) {
+  return MINI_DIFF[game][key][rankTier()];
+}
 
 const MINIGAMES = [
   {
@@ -65,19 +158,19 @@ const MINIGAMES = [
   },
   {
     id: "spin", icon: "rifle", name: "총 돌리기", unlockLevel: SPIN.unlockLevel,
-    desc: () => `움직이는 칸에 맞춰 탭! 체력 ${SPIN.cost} · 최고 ${state.stats.spinBest}/10점`,
+    desc: () => `움직이는 칸에 맞춰 탭! 체력 ${SPIN.cost} · 최고 ${state.stats.spinBest}/10점<br>${maxRewardText("spin")}`,
     canPlay: () => state.stamina >= SPIN.cost,
     start: () => startSpin()
   },
   {
     id: "toss", icon: "toss", name: "던져잡기", unlockLevel: TOSS.unlockLevel,
-    desc: () => `목표 높이로 던지고 받기! 체력 ${TOSS.cost} · 최고 ${state.stats.tossBest}/20점`,
+    desc: () => `목표 높이로 던지고 받기! 체력 ${TOSS.cost} · 최고 ${state.stats.tossBest}/20점<br>${maxRewardText("toss")}`,
     canPlay: () => state.stamina >= TOSS.cost,
     start: () => startToss()
   },
   {
     id: "personal", icon: "personal", name: "개인동작", unlockLevel: PERSONAL.unlockLevel,
-    desc: () => `점점 빨라지는 박자에 맞춰 탭! 체력 ${PERSONAL.cost} · 최고 ${state.stats.personalBest}/${PERSONAL.beats * 2}점`,
+    desc: () => `빨라지는 박자에 맞춰 탭! "동작 그만"엔 참기 · 체력 ${PERSONAL.cost} · 최고 ${state.stats.personalBest}/${PERSONAL.beats * 2}점<br>${maxRewardText("personal")}`,
     canPlay: () => state.stamina >= PERSONAL.cost,
     start: () => startPersonal()
   }
@@ -287,9 +380,9 @@ function startStretch() {
     if (officer === "back") {
       // 곧 돌아볼 것 같은 신호 (가끔은 속임수)
       officer = "cue";
-      fakeCue = Math.random() < 0.3;
-      // 시간이 지날수록 신호가 짧아져요
-      phaseLeft = Math.max(0.3, 0.65 - (STRETCH.timeLimit - timeLeft) * 0.015);
+      fakeCue = Math.random() < diff("stretch", "fake");
+      // 시간이 지날수록, 계급이 높을수록 신호가 짧아져요
+      phaseLeft = Math.max(0.25, (0.65 - (STRETCH.timeLimit - timeLeft) * 0.015) * diff("stretch", "cue"));
       $("st-bubble").textContent = fakeCue ? "흠…" : "흠흠…!";
       $("st-bubble").className = "bubble show";
     } else if (officer === "cue") {
@@ -299,7 +392,7 @@ function startStretch() {
         phaseLeft = rand(0.8, 2.2);
       } else {
         officer = "front";
-        phaseLeft = rand(1, 2.2);
+        phaseLeft = rand(1, diff("stretch", "lookLong"));
       }
     } else {
       officer = "back";
@@ -338,12 +431,14 @@ function startStretch() {
       $("st-guard").classList.add("caught");
       setTimeout(() => $("st-guard") && $("st-guard").classList.remove("caught"), 500);
     } else if (stretching) {
-      gauge = Math.min(100, gauge + STRETCH.fillPerSec * dt);
+      gauge = Math.min(100, gauge + diff("stretch", "fill") * dt);
       $("st-msg").textContent = "으아~ 시원하다";
       $("st-msg").className = "spin-msg good";
     } else if (officer !== "front") {
       $("st-msg").textContent = "";
     }
+    // 상병부터: 쉬는 동안 몸이 다시 굳어요
+    if (!stretching) gauge = Math.max(0, gauge - diff("stretch", "decay") * dt);
 
     const pose = stretching && officer !== "front";
     if (pose !== shownPose) {
@@ -370,17 +465,15 @@ function startStretch() {
     if (result === "win") {
       const perfect = warnings === 0;
       const heal = stretchHeal(perfect);
-      const spirit = perfect ? 2 : 1;
       state.stamina = Math.min(maxStamina(), state.stamina + heal);
       if (state.stamina >= maxStamina()) state.lastRegen = Date.now();
-      state.spirit += spirit;
       state.stats.stretchWins++;
       if (perfect) state.stats.stretchPerfect++;
-      const xp = addXp(10 + state.level * 3);
+      const gainText = giveMiniReward("stretch", perfect ? 1 : 0.6, { heal, spirit: perfect ? 2 : 1 });
       iconName = perfect ? "star" : "check";
       title = perfect ? "완벽한 은폐!" : "스트레칭 성공";
       text = perfect ? "간부는 아무것도 눈치채지 못했어요." : "몇 번 걸릴 뻔했지만 몸이 한결 가벼워졌어요.";
-      reward = `체력 +${heal} · 정신력 +${spirit} · 경험치 +${xp}`;
+      reward = gainText;
       fxResult = perfect ? "great" : "success";
     } else if (result === "caught") {
       state.stamina = Math.max(0, state.stamina - 10);
@@ -440,6 +533,7 @@ function startSpin() {
   let running = false;
   let frameId = null;
   let lastTime = 0;
+  let wobbleT = 0;
 
   showModal(`
     <h2>총 돌리기</h2>
@@ -459,8 +553,9 @@ function startSpin() {
 
   function placeZone() {
     const width = zone.end - zone.start;
-    zone.pStart = zone.start + width * 0.38;
-    zone.pEnd = zone.start + width * 0.62;
+    const pf = diff("spin", "perfect");
+    zone.pStart = zone.start + width * (0.5 - pf / 2);
+    zone.pEnd = zone.start + width * (0.5 + pf / 2);
     $("spin-zone").style.left = zone.start + "%";
     $("spin-zone").style.width = width + "%";
     $("spin-perfect").style.left = zone.pStart + "%";
@@ -470,16 +565,19 @@ function startSpin() {
   function nextRound() {
     round++;
     // 회차가 갈수록 칸이 좁아지고 빨라진다
-    const width = Math.max(7, 18 - round * 2);
+    // 회차가 갈수록, 계급이 높을수록 칸이 좁아지고 빨라진다
+    const width = Math.max(diff("spin", "widthMin"), diff("spin", "widthStart") - (round - 1) * 2);
     const start = 5 + Math.random() * (90 - width);
     zone = { start, end: start + width };
-    speed = 95 + round * 25 + state.level * 3;     // 1초에 움직이는 칸 수(%)
-    zoneSpeed = round >= 3 ? (round - 2) * 14 : 0;  // 3회차부터 칸이 움직임
+    speed = diff("spin", "speedBase") + round * diff("spin", "speedStep");   // 1초에 움직이는 칸 수(%)
+    const zf = diff("spin", "zoneFrom");
+    zoneSpeed = round >= zf ? (round - zf + 1) * 14 : 0;
+    wobbleT = Math.random() * 6;
     zoneDir = Math.random() < 0.5 ? 1 : -1;
     dir = Math.random() < 0.5 ? 1 : -1;
     pos = dir === 1 ? 0 : 100;
 
-    $("spin-round").textContent = `${round} / ${SPIN.rounds} 회차${zoneSpeed ? " · 칸이 움직여요!" : ""}`;
+    $("spin-round").textContent = `${round} / ${SPIN.rounds} 회차${zoneSpeed ? " · 칸이 움직여요!" : ""}${diff("spin", "wobble") ? " · 속도 변화!" : ""}`;
     placeZone();
 
     running = true;
@@ -496,7 +594,10 @@ function startSpin() {
     const dt = Math.min(0.05, (time - lastTime) / 1000);
     lastTime = time;
 
-    pos += dir * speed * dt;
+    // 상병부터: 막대 속도가 출렁여요
+    wobbleT += dt;
+    const wob = 1 + diff("spin", "wobble") * Math.sin(wobbleT * 5.5);
+    pos += dir * speed * wob * dt;
     if (pos >= 100) { pos = 100; dir = -1; }
     if (pos <= 0)   { pos = 0;   dir = 1; }
 
@@ -554,12 +655,7 @@ function startSpin() {
 
   function finish() {
     const score = hits + perfects;     // 완벽은 2점, 성공은 1점 (최대 10점)
-    const xp = addXp(score * (6 + state.level * 2));
-    const drillGain = Math.floor(hits / 2) + (score >= 8 ? 1 : 0);
-    const spiritGain = perfects === SPIN.rounds ? 3 : 0;
-
-    state.drill += drillGain;
-    state.spirit += spiritGain;
+    const gainText = giveMiniReward("spin", score / (SPIN.rounds * 2));
     state.stats.spins++;
     state.stats.spinBest = Math.max(state.stats.spinBest, score);
     trackDaily("train");               // 미니게임도 훈련 1회로 쳐요
@@ -567,15 +663,11 @@ function startSpin() {
     save();
     render();
 
-    const gains = [`경험치 +${xp}`];
-    if (drillGain) gains.push(`제식 +${drillGain}`);
-    if (spiritGain) gains.push(`정신력 +${spiritGain}`);
-
     showModal(`
       <div class="big">${icon(score >= 8 ? "medalGold" : score >= 5 ? "medalSilver" : "medalBronze", 64)}</div>
       <h2>${score}점 / ${SPIN.rounds * 2}점</h2>
       <p>성공 ${hits}번 · 완벽 ${perfects}번</p>
-      <p class="reward">${gains.join(" · ")}</p>
+      <p class="reward">${gainText}</p>
       <div class="modal-buttons"><button class="btn" data-close>확인</button></div>
     `, showPendingLevelUp);
     if (score >= 8) { FX.play("great"); FX.confetti(50); }
@@ -622,9 +714,10 @@ function startToss() {
   const STAGE_H = 300;      // 무대 높이(px)
   const HANDS_Y = 235;      // 총을 잡는 손 높이(위에서부터 px)
   const MAX_UP = 200;       // 힘 100%일 때 올라가는 높이(px)
-  const GRAVITY = 650;      // 떨어지는 빠르기
-  const CATCH_RANGE = 34;   // 이 거리 안에서 누르면 잡기 성공
-  const PERFECT_RANGE = 12; // 이 거리 안이면 완벽
+  const GRAVITY_BASE = 650; // 떨어지는 빠르기
+  const CATCH_RANGE = diff("toss", "catch");     // 이 거리 안에서 누르면 잡기 성공 (계급별)
+  const PERFECT_RANGE = diff("toss", "perfect"); // 이 거리 안이면 완벽 (계급별)
+  let GRAVITY = GRAVITY_BASE;
 
   let round = 0;
   let total = 0;
@@ -653,7 +746,9 @@ function startToss() {
     phase = "ready";
     power = 0;
     target = Math.round(rand(35, 92));
-    chargeRate = 70 + round * 16;          // 회차가 갈수록 힘이 빨리 차요
+    chargeRate = diff("toss", "charge") + round * 16;   // 회차가 갈수록 힘이 빨리 차요
+    const g = diff("toss", "gravity");                 // 병장: 회차마다 떨어지는 속도가 달라요
+    GRAVITY = GRAVITY_BASE * rand(g[0], g[1]);
     y = HANDS_Y;
     showRifle(-45);
 
@@ -680,11 +775,14 @@ function startToss() {
     }
   }
 
+  const hPerfect = diff("toss", "hPerfect");
+  const hGood = diff("toss", "hGood");
+
   function onUp() {
     if (phase !== "charge") return;
     // 던지기!
-    const diff = Math.abs(power - target);
-    heightScore = diff <= 5 ? 2 : diff <= 13 ? 1 : 0;
+    const off = Math.abs(power - target);
+    heightScore = off <= hPerfect ? 2 : off <= hGood ? 1 : 0;
     const msg = heightScore === 2 ? "높이 정확!" : heightScore === 1 ? "높이 괜찮음" : power > target ? "너무 높다!" : "너무 낮다!";
     $("ts-msg").textContent = msg;
     $("ts-msg").className = "spin-msg " + (heightScore === 2 ? "perfect" : heightScore === 1 ? "good" : "miss");
@@ -772,12 +870,7 @@ function startToss() {
 
   function finish() {
     unbind();
-    const xp = addXp(total * (3 + state.level * 2));
-    const drillGain = Math.floor(total / 4);
-    const spiritGain = total >= 16 ? 2 : 0;
-
-    state.drill += drillGain;
-    state.spirit += spiritGain;
+    const gainText = giveMiniReward("toss", total / (TOSS.rounds * 4));
     state.stats.tosses++;
     state.stats.tossBest = Math.max(state.stats.tossBest, total);
     state.stats.tossDrops += drops;
@@ -786,15 +879,11 @@ function startToss() {
     save();
     render();
 
-    const gains = [`경험치 +${xp}`];
-    if (drillGain) gains.push(`제식 +${drillGain}`);
-    if (spiritGain) gains.push(`정신력 +${spiritGain}`);
-
     showModal(`
       <div class="big">${icon(total >= 16 ? "medalGold" : total >= 10 ? "medalSilver" : "medalBronze", 64)}</div>
       <h2>${total}점 / ${TOSS.rounds * 4}점</h2>
       <p>${drops ? `총을 ${drops}번 떨어뜨렸어요.` : "한 번도 떨어뜨리지 않았어요!"}</p>
-      <p class="reward">${gains.join(" · ")}</p>
+      <p class="reward">${gainText}</p>
       <div class="modal-buttons"><button class="btn" data-close>확인</button></div>
     `, showPendingLevelUp);
     if (total >= 16) { FX.play("great"); FX.confetti(50); }
@@ -838,25 +927,30 @@ function startPersonal(practice = false) {
       <div class="pd-ring" id="pd-ring"></div>
       <div class="pd-combo" id="pd-combo"></div>
     </div>
-    <div class="spin-msg" id="pd-msg">링이 가운데 원에 겹칠 때 탭!</div>
+    <div class="spin-msg" id="pd-msg">링이 원에 겹칠 때 탭! 빨간 "동작 그만"엔 참기</div>
     <button class="btn spin-btn" id="pd-btn">동작!</button>
   `, null, { closeOnBackground: false });
 
   const $ = id => document.getElementById(id);
   const myBtn = $("pd-btn");
 
-  // 박자 시각표 만들기: 간격이 점점 짧아져요
+  // 박자 시각표 만들기: 간격이 점점 짧아지고, 중간중간 "동작 그만!" 속임수가 끼어들어요
+  // beats: { time, gap, decoy, n(진짜 동작 번호) }
   const LEAD_IN = 1.2;                        // 시작 전 준비 시간(초)
-  const times = [];
-  let t = LEAD_IN + PERSONAL.startInterval;
-  const intervals = [];
-  for (let i = 0; i < PERSONAL.beats; i++) {
-    const k = PERSONAL.beats === 1 ? 1 : i / (PERSONAL.beats - 1);
-    // 처음엔 천천히, 뒤로 갈수록 확 빨라지게
-    const gap = PERSONAL.startInterval - (PERSONAL.startInterval - PERSONAL.endInterval) * Math.pow(k, 0.8);
-    intervals.push(gap);
-    if (i > 0) t += gap;
-    times.push(t);
+  const beats = [];
+  let t = LEAD_IN;
+  let real = 0;
+  let lastDecoy = false;
+  while (real < PERSONAL.beats) {
+    const k = PERSONAL.beats === 1 ? 1 : real / (PERSONAL.beats - 1);
+    let gap = PERSONAL.startInterval - (PERSONAL.startInterval - PERSONAL.endInterval) * Math.pow(k, 0.8);
+    // 후반부: 박자가 일정하지 않게 살짝 흔들려요
+    if (k > 0.5) gap *= 1 + (Math.random() * 2 - 1) * PERSONAL.jitter;
+    t += gap;
+    const decoy = real >= PERSONAL.decoyFrom && !lastDecoy && Math.random() < PERSONAL.decoyChance;
+    beats.push({ time: t, gap, decoy, n: real });
+    lastDecoy = decoy;
+    if (!decoy) real++;
   }
 
   let start = performance.now();
@@ -872,7 +966,8 @@ function startPersonal(practice = false) {
   function now() { return (performance.now() - start) / 1000; }
 
   function updateHud() {
-    $("pd-count").textContent = `${Math.min(current + 1, PERSONAL.beats)} / ${PERSONAL.beats} 동작`;
+    const n = current < beats.length ? beats[current].n + 1 : PERSONAL.beats;
+    $("pd-count").textContent = `${Math.min(n, PERSONAL.beats)} / ${PERSONAL.beats} 동작`;
     let html = "";
     for (let i = 0; i < PERSONAL.maxMiss; i++) html += `<i class="${i < misses ? "on" : ""}">실수</i>`;
     $("pd-miss").innerHTML = html;
@@ -916,14 +1011,25 @@ function startPersonal(practice = false) {
   function advance() {
     current++;
     updateHud();
-    if (current >= PERSONAL.beats) setTimeout(finish, 350);
+    if (current >= beats.length) setTimeout(finish, 350);
   }
 
   function press(e) {
     if (e) e.preventDefault();
-    if (ended || current >= PERSONAL.beats) return;
-    const diff = (now() - times[current]) * 1000;   // 음수면 빠름, 양수면 늦음
+    if (ended || current >= beats.length) return;
+    const beat = beats[current];
+    const diff = (now() - beat.time) * 1000;   // 음수면 빠름, 양수면 늦음
     const ad = Math.abs(diff);
+
+    // 링이 나오기도 전(준비 중)에 누른 건 무시
+    if (-diff / 1000 > beat.gap) return;
+
+    // "동작 그만!"인데 눌렀다
+    if (beat.decoy) {
+      miss("속았다! 동작 그만이었어요");
+      if (!ended) advance();
+      return;
+    }
 
     if (ad <= PERSONAL.perfectMs) {
       score += 2; perfects++; combo++;
@@ -936,8 +1042,6 @@ function startPersonal(practice = false) {
       flashStage("hit-good");
       FX.play("catch");
     } else if (diff < 0) {
-      // 링이 나오기도 전(준비 중)에 누른 건 무시
-      if (-diff / 1000 > intervals[current]) return;
       // 링이 줄어드는 중인데 너무 일찍 눌렀다
       miss("헛동작! 너무 빨라요");
       return;
@@ -954,22 +1058,31 @@ function startPersonal(practice = false) {
     if (!document.body.contains(myBtn)) { cleanup(); return; }   // 창이 닫히면 멈춘다
     const tt = now();
 
-    // 판정 시간을 넘겨 버린 박자는 실수
-    if (current < PERSONAL.beats && (tt - times[current]) * 1000 > PERSONAL.goodMs) {
-      miss("늦었다!");
-      if (ended) return;
+    // 판정 시간을 넘겨 버린 박자
+    if (current < beats.length && (tt - beats[current].time) * 1000 > PERSONAL.goodMs) {
+      if (beats[current].decoy) {
+        // "동작 그만!"을 잘 참았다
+        showMsg("잘 참았다!", "good");
+        FX.play("success");
+      } else {
+        miss("늦었다!");
+        if (ended) return;
+      }
       advance();
-      if (current >= PERSONAL.beats) return;
+      if (current >= beats.length) return;
     }
 
-    if (current < PERSONAL.beats) {
-      const gap = intervals[current];
-      const left = times[current] - tt;                 // 박자까지 남은 시간
-      const p = Math.max(0, Math.min(1, left / gap));   // 1 → 0 으로 줄어듦
+    if (current < beats.length) {
+      const beat = beats[current];
+      const left = beat.time - tt;                          // 박자까지 남은 시간
+      const p = Math.max(0, Math.min(1, left / beat.gap));  // 1 → 0 으로 줄어듦
       const ring = $("pd-ring");
       ring.style.transform = `translate(-50%, -50%) scale(${1 + p * 1.6})`;
-      ring.style.opacity = left > gap ? 0 : 1;
-      $("pd-move").textContent = tt < LEAD_IN ? "준비" : PERSONAL_MOVES[current % PERSONAL_MOVES.length];
+      ring.style.opacity = left > beat.gap ? 0 : 1;
+      ring.classList.toggle("decoy", beat.decoy);
+      const moveEl = $("pd-move");
+      moveEl.classList.toggle("decoy", beat.decoy && tt >= LEAD_IN);
+      moveEl.textContent = tt < LEAD_IN ? "준비" : beat.decoy ? "동작 그만!" : PERSONAL_MOVES[beat.n % PERSONAL_MOVES.length];
     }
     requestAnimationFrame(tick);
   }
@@ -990,7 +1103,7 @@ function startPersonal(practice = false) {
 
     const max = PERSONAL.beats * 2;
     const cleared = misses < PERSONAL.maxMiss;
-    const summary = `${cleared ? `${PERSONAL.beats}동작 완주!` : `${Math.min(current + 1, PERSONAL.beats)}번째 동작에서 중단`} · 완벽 ${perfects} · 성공 ${goods} · 최고 ${bestCombo}연속`;
+    const summary = `${cleared ? `${PERSONAL.beats}동작 완주!` : `${current < beats.length ? beats[current].n + 1 : PERSONAL.beats}번째 동작에서 중단`} · 완벽 ${perfects} · 성공 ${goods} · 최고 ${bestCombo}연속`;
 
     if (practice) {
       showModal(`
@@ -1009,12 +1122,7 @@ function startPersonal(practice = false) {
       return;
     }
 
-    const xp = addXp(Math.round(score * (3 + state.level * 1.5)));
-    const drillGain = Math.floor(score / 6);
-    const spiritGain = score >= 50 ? 3 : score >= 40 ? 1 : 0;
-
-    state.drill += drillGain;
-    state.spirit += spiritGain;
+    const gainText = giveMiniReward("personal", score / max);
     state.stats.personals++;
     state.stats.personalBest = Math.max(state.stats.personalBest, score);
     trackDaily("train");
@@ -1022,15 +1130,11 @@ function startPersonal(practice = false) {
     save();
     render();
 
-    const gains = [`경험치 +${xp}`];
-    if (drillGain) gains.push(`제식 +${drillGain}`);
-    if (spiritGain) gains.push(`정신력 +${spiritGain}`);
-
     showModal(`
       <div class="big">${icon(score >= 50 ? "medalGold" : score >= 35 ? "medalSilver" : "medalBronze", 64)}</div>
       <h2>${score}점 / ${max}점</h2>
       <p>${summary}</p>
-      <p class="reward">${gains.join(" · ")}</p>
+      <p class="reward">${gainText}</p>
       <div class="modal-buttons"><button class="btn" data-close>확인</button></div>
     `, showPendingLevelUp);
     if (score >= 50) { FX.play("great"); FX.confetti(60); }

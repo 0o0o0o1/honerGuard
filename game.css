@@ -1002,3 +1002,5 @@ a.btn {
   color: #d4a017;
   font-size: 12px;
 }
+.pd-ring.decoy { border-color: #e74c3c; box-shadow: 0 0 10px rgba(231, 76, 60, 0.6); }
+.pd-move.decoy { color: #ff6b5b; }
