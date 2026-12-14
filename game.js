@@ -223,7 +223,7 @@ function rifleSvg(size = 30) {
 }
 
 
-// 계급장: 병사는 막대, 간부는 갈매기(V) 모양
+// 계급장: 병사는 막대, 간부는 V 모양 갈매기 (원사는 위에 별)
 function insigniaInner(rank, size = 52) {
   if (!rank.nco) {
     const h = Math.max(4, Math.round(size / 10));
@@ -237,7 +237,7 @@ function insigniaInner(rank, size = 52) {
   let paths = "";
   for (let i = 0; i < n; i++) {
     const y = top + i * gap;
-    paths += `<path d="M7 ${y + 11} L24 ${y} L41 ${y + 11}" stroke="#e9e4d0" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+    paths += `<path d="M7 ${y} L24 ${y + 11} L41 ${y}" stroke="#e9e4d0" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
   }
   const star = rank.star
     ? `<polygon points="24,1 26.2,6.2 31.8,6.6 27.5,10.1 28.9,15.6 24,12.7 19.1,15.6 20.5,10.1 16.2,6.6 21.8,6.2" fill="#d4a017"/>`
