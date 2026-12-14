@@ -27,11 +27,11 @@ const RANKS = [
   { name: "상병", from: 10, to: 15, bars: 3, exam: { drill: 100, spirit: 65, success: 60, tossBest: 18 } },
   { name: "병장", from: 16, to: 18, bars: 4, exam: {}, sign: true },
   { name: "하사", from: 19, to: 22, pay: 500, chevrons: 1, nco: true, examTitle: "장기복무 선발",
-    exam: { drill: 220, spirit: 150, command: 30, success: 120 } },
+    exam: { drill: 160, spirit: 100, command: 30, success: 80 } },
   { name: "중사", from: 23, to: 27, pay: 800, chevrons: 2, nco: true,
-    exam: { drill: 320, spirit: 220, command: 80, success: 200 } },
+    exam: { drill: 230, spirit: 150, command: 90, success: 130 } },
   { name: "상사", from: 28, to: 32, pay: 1200, chevrons: 3, nco: true,
-    exam: { drill: 450, spirit: 300, command: 150, success: 300 } },
+    exam: { drill: 320, spirit: 210, command: 170, success: 190 } },
   { name: "원사", from: 33, to: 36, pay: 1700, chevrons: 3, star: true, nco: true, exam: null }
 ];
 
@@ -55,14 +55,14 @@ const XP_TABLE = {
   10: 2600, 11: 3100, 12: 3700, 13: 4300, 14: 5000, 15: 5800,
   // 병장 (전역… 까지 마지막 고비)  합계 36,000
   16: 9000, 17: 12000, 18: 15000,
-  // 하사 (전문하사)               합계 61,000
-  19: 13000, 20: 14500, 21: 16000, 22: 17500,
-  // 중사                         합계 110,000
-  23: 19000, 24: 20500, 25: 22000, 26: 23500, 27: 25000,
-  // 상사                         합계 155,000
-  28: 27000, 29: 29000, 30: 31000, 31: 33000, 32: 35000,
-  // 원사 (36 = 최고 호봉)
-  33: 37000, 34: 40000, 35: 43000
+  // 하사 (전문하사, 이병 때처럼 처음엔 빠르게)  합계 18,000
+  19: 3000,  20: 4000,  21: 5000,  22: 6000,
+  // 중사                         합계 45,000
+  23: 7000,  24: 8000,  25: 9000,  26: 10000, 27: 11000,
+  // 상사                         합계 77,500
+  28: 12500, 29: 14000, 30: 15500, 31: 17000, 32: 18500,
+  // 원사 (36 = 최고 호봉)          합계 66,000
+  33: 20000, 34: 22000, 35: 24000
 };
 
 function xpNeeded(level) {
@@ -184,10 +184,10 @@ const DAILY_MISSIONS = [
   { id: "success", icon: "check", name: "행사 성공 2회",  goal: 2, points: 60 }
 ];
 const NCO_DAILY_MISSIONS = [
-  { id: "train", icon: "dumbbell",  name: "교육·연습 5회",  goal: 5, points: 60,  xp: 600 },
-  { id: "event", icon: "pennant",   name: "행사 지휘 3회",  goal: 3, points: 100, xp: 900 },
-  { id: "paper", icon: "clipboard", name: "행정 업무 3건",  goal: 3, points: 80,  xp: 800 },
-  { id: "duty",  icon: "duty",      name: "당직 근무",      goal: 1, points: 150, xp: 1500 }
+  { id: "train", icon: "dumbbell",  name: "교육·연습 5회",  goal: 5, points: 60,  xp: 300 },
+  { id: "event", icon: "pennant",   name: "행사 지휘 3회",  goal: 3, points: 100, xp: 450 },
+  { id: "paper", icon: "clipboard", name: "행정 업무 3건",  goal: 3, points: 80,  xp: 400 },
+  { id: "duty",  icon: "duty",      name: "당직 근무",      goal: 1, points: 150, xp: 750 }
 ];
 const ALL_MISSION_IDS = ["train", "event", "success", "paper", "duty"];
 
