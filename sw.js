@@ -6,7 +6,7 @@
 // 그래서 GitHub에 새로 올리면 앱에도 바로 반영돼요.
 // ==================================================
 
-const CACHE = "honorguard-v1";
+const CACHE = "honorguard-v2";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -29,8 +29,11 @@ self.addEventListener("fetch", event => {
   if (new URL(req.url).origin !== self.location.origin) return;
   if (req.headers.has("range")) return;
 
+  // 휴대폰이 기억해 둔 예전 파일 말고, 항상 서버에 새 버전이 있는지 확인하고 받아요
+  const fresh = new Request(req.url, { cache: "no-cache", credentials: "same-origin" });
+
   event.respondWith(
-    fetch(req)
+    fetch(fresh)
       .then(res => {
         if (res.ok && res.status === 200) {
           const copy = res.clone();
