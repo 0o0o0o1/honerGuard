@@ -8,27 +8,37 @@
 // 게임 데이터
 // ==================================================
 
-const MAX_LEVEL = 18;              // 이병 3 + 일병 6 + 상병 6 + 병장 3 = 18호봉
+const MAX_LEVEL = 36;              // 병사 18호봉(이병~병장) + 간부 18호봉(하사~원사)
+const NCO_START = 19;              // 하사 1호봉 (전문하사편 시작)
 const BASE_STAMINA = 100;
 const REGEN_SECONDS = 20;          // 체력 1 회복에 걸리는 시간(초)
-const DISCHARGE_XP_BONUS = 0.1;    // 전역 1번마다 경험치 +10%
 // 게임을 고칠 때마다 이 날짜를 바꿔 주세요 (기록 탭 맨 아래에 표시)
 const LAST_UPDATED = "2026.12.14";
 
 const MAX_ITEM_LEVEL = 10;         // 장비 최대 강화 단계
 
-// 계급: 레벨 범위, 계급장 줄 수, 다음 계급으로 가기 위한 진급 심사 조건
-// 실제 호봉 체계: 이병 1~3호봉, 일병 1~6호봉, 상병 1~6호봉, 병장 1~3호봉
+// 계급: 레벨 범위, 계급장, 다음 계급으로 가기 위한 진급 심사 조건
+// 병사: 이병 1~3호봉, 일병 1~6호봉, 상병 1~6호봉, 병장 1~3호봉
+// 간부(전문하사편): 하사 1~4호봉, 중사 1~5호봉, 상사 1~5호봉, 원사 1~4호봉
+// 병장의 "심사"는 전역 신고… 인 줄 알았지만 전문하사 지원서에 사인하게 돼요 (sign)
 const RANKS = [
   { name: "이병", from: 1,  to: 3,  bars: 1, exam: { drill: 15, spirit: 10, success: 3 } },
   { name: "일병", from: 4,  to: 9,  bars: 2, exam: { drill: 45, spirit: 30, success: 20, spinBest: 6 } },
   { name: "상병", from: 10, to: 15, bars: 3, exam: { drill: 100, spirit: 65, success: 60, tossBest: 18 } },
-  { name: "병장", from: 16, to: 18, bars: 4, exam: null }
+  { name: "병장", from: 16, to: 18, bars: 4, exam: {}, sign: true },
+  { name: "하사", from: 19, to: 22, chevrons: 1, nco: true, examTitle: "장기복무 선발",
+    exam: { drill: 220, spirit: 150, command: 30, success: 120 } },
+  { name: "중사", from: 23, to: 27, chevrons: 2, nco: true,
+    exam: { drill: 320, spirit: 220, command: 80, success: 200 } },
+  { name: "상사", from: 28, to: 32, chevrons: 3, nco: true,
+    exam: { drill: 450, spirit: 300, command: 150, success: 300 } },
+  { name: "원사", from: 33, to: 36, chevrons: 3, star: true, nco: true, exam: null }
 ];
 
 const EXAM_NAMES = {
   drill: "제식",
   spirit: "정신력",
+  command: "지휘력",
   success: "행사 성공 (누적)",
   spinBest: "총 돌리기 최고점",
   tossBest: "던져잡기 최고점"
@@ -43,8 +53,16 @@ const XP_TABLE = {
   4: 900,   5: 1100,  6: 1300,  7: 1550,  8: 1800,  9: 2100,
   // 상병 (가장 오래 머무는 구간)  합계 24,500
   10: 2600, 11: 3100, 12: 3700, 13: 4300, 14: 5000, 15: 5800,
-  // 병장 (전역까지 마지막 고비)    합계 21,000
-  16: 9000, 17: 12000
+  // 병장 (전역… 까지 마지막 고비)  합계 36,000
+  16: 9000, 17: 12000, 18: 15000,
+  // 하사 (전문하사)               합계 61,000
+  19: 13000, 20: 14500, 21: 16000, 22: 17500,
+  // 중사                         합계 110,000
+  23: 19000, 24: 20500, 25: 22000, 26: 23500, 27: 25000,
+  // 상사                         합계 155,000
+  28: 27000, 29: 29000, 30: 31000, 31: 33000, 32: 35000,
+  // 원사 (36 = 최고 호봉)
+  33: 37000, 34: 40000, 35: 43000
 };
 
 function xpNeeded(level) {
@@ -66,7 +84,7 @@ function trainingMaxed(t) {
   return !!t.limit && trainingCount(t) >= t.limit;
 }
 
-// 기본 훈련
+// 기본 훈련 (병사)
 const TRAININGS = [
   {
     id: "drill", icon: "boot", name: "제식 훈련",
@@ -86,6 +104,25 @@ const TRAININGS = [
   }
 ];
 
+// 간부 훈련 (하사부터). 체력 단련은 병사 때와 같은 횟수 제한을 이어 써요.
+const NCO_TRAININGS = [
+  {
+    id: "teach", icon: "boot", name: "병사 교육",
+    desc: "후임들에게 제식을 가르친다. 제식 +1 · 지휘력 +1",
+    cost: 12, gain: { drill: 1, command: 1 }
+  },
+  TRAININGS[1],
+  {
+    id: "lead", icon: "megaphone", name: "지휘 연습",
+    desc: "연병장에서 구령 연습. 정신력 +1 · 지휘력 +1",
+    cost: 12, gain: { spirit: 1, command: 1 }
+  }
+];
+
+function currentTrainings() {
+  return isNco() ? NCO_TRAININGS : TRAININGS;
+}
+
 // 행사: diff(난이도)가 행사력보다 높을수록 실패하기 쉬워요
 const EVENTS = [
   // level: 출동 가능한 호봉 (1=이병1, 2=이병2, 4=일병1, 7=일병4, 10=상병1, 13=상병4, 16=병장1)
@@ -96,6 +133,19 @@ const EVENTS = [
   { id: "armedday",  icon: "firework", name: "국군의 날 시가행진", level: 10, diff: 120, cost: 35, xp: 380, points: 170 },
   { id: "state",     icon: "trumpet", name: "국빈 환영 행사",     level: 13, diff: 180, cost: 40, xp: 600, points: 260 }
 ];
+
+// 간부 행사: 이번엔 의장대를 "지휘"해요 (하사부터, 간부일 때만 보여요)
+const NCO_EVENTS = [
+  { id: "welcome",   icon: "flag",     name: "전입 장병 환영식 지휘",   level: 19, diff: 350,  cost: 30, xp: 900,  points: 350 },
+  { id: "review",    icon: "pennant",  name: "사단 창설 기념 사열",     level: 21, diff: 480,  cost: 35, xp: 1300, points: 480 },
+  { id: "guest",     icon: "beret",    name: "외국군 귀빈 의장 행사",   level: 24, diff: 640,  cost: 40, xp: 1900, points: 650 },
+  { id: "national",  icon: "flower",   name: "국가 추념식 의장 지휘",   level: 28, diff: 850,  cost: 45, xp: 2700, points: 900 },
+  { id: "summit",    icon: "trumpet",  name: "국빈 공식 환영식 지휘",   level: 33, diff: 1100, cost: 50, xp: 3800, points: 1300 }
+];
+
+function currentEvents() {
+  return isNco() ? NCO_EVENTS : EVENTS;
+}
 
 // 보급: 장비는 사면(+1) 계속 효과가 있고, 강화할수록 효과가 커져요
 const ITEMS = [
@@ -142,6 +192,10 @@ const MEDALS = [
   { id: "rank2",       icon: "medalBronze", name: "일병 진급",        desc: "일병 달성",            points: 100,  check: s => s.stats.bestLevel >= RANKS[1].from },
   { id: "rank3",       icon: "medalSilver", name: "상병 진급",        desc: "상병 달성",            points: 300,  check: s => s.stats.bestLevel >= RANKS[2].from },
   { id: "rank4",       icon: "medalGold", name: "병장 진급",        desc: "병장 달성",            points: 600,  check: s => s.stats.bestLevel >= RANKS[3].from },
+  { id: "rank5",       icon: "medalBronze", name: "속았다…",          desc: "전문하사 임관",         points: 1000, secret: true, check: s => s.stats.bestLevel >= RANKS[4].from },
+  { id: "rank6",       icon: "medalSilver", name: "장기복무",          desc: "중사 진급",            points: 1500, secret: true, check: s => s.stats.bestLevel >= RANKS[5].from },
+  { id: "rank7",       icon: "medalSilver", name: "부대의 기둥",       desc: "상사 진급",            points: 2500, secret: true, check: s => s.stats.bestLevel >= RANKS[6].from },
+  { id: "rank8",       icon: "medalGold",   name: "부대의 전설",       desc: "원사 진급",            points: 5000, secret: true, check: s => s.stats.bestLevel >= RANKS[7].from },
   { id: "stretch20",   icon: "medalSilver", name: "근무 요령",        desc: "몰래 스트레칭 20회 성공",  points: 400,  check: s => s.stats.stretchWins >= 20 },
   { id: "stretch_p10", icon: "medalGold",   name: "투명 인간",        desc: "한 번도 안 걸리고 10회",   points: 800,  check: s => s.stats.stretchPerfect >= 10 },
   { id: "personal50", icon: "medalGold",   name: "개인동작의 정석",   desc: "개인동작 50점 이상",       points: 1500, check: s => s.stats.personalBest >= 50 },
@@ -149,8 +203,7 @@ const MEDALS = [
   { id: "upgrade5",    icon: "medalSilver", name: "장비 관리병",      desc: "장비 하나를 +5 강화",    points: 400,  check: s => Object.values(s.items).some(lv => lv >= 5) },
   { id: "upgrade10",   icon: "medalGold", name: "광택의 달인",      desc: "장비 하나를 +10 강화",   points: 1500, check: s => Object.values(s.items).some(lv => lv >= 10) },
   { id: "attend7",     icon: "medalBronze", name: "개근",            desc: "일일 점호 7일 연속",     points: 300,  check: s => s.attendance.best >= 7 },
-  { id: "attend30",    icon: "medalGold", name: "한 달 개근",       desc: "일일 점호 30일 연속",    points: 1500, check: s => s.attendance.best >= 30 },
-  { id: "discharge1",  icon: "medalGold", name: "만기 전역",        desc: "첫 전역",              points: 1000, check: s => s.discharges >= 1 }
+  { id: "attend30",    icon: "medalGold", name: "한 달 개근",       desc: "일일 점호 30일 연속",    points: 1500, check: s => s.attendance.best >= 30 }
 ];
 
 const BONUS_NAMES = { drill: "제식", spirit: "정신력", staminaBonus: "최대 체력" };
@@ -167,6 +220,33 @@ function rifleSvg(size = 30) {
       <rect x="24" y="34" width="3" height="5" fill="#cfd3d6"/>
     </g>
   </svg>`;
+}
+
+
+// 계급장: 병사는 막대, 간부는 갈매기(V) 모양
+function insigniaInner(rank, size = 52) {
+  if (!rank.nco) {
+    const h = Math.max(4, Math.round(size / 10));
+    return `<span style="height:${h}px"></span>`.repeat(rank.bars);
+  }
+  const n = rank.chevrons;
+  const w = Math.round(size * 0.8);
+  const gap = rank.star ? 8 : 10;
+  const height = 11 + (n - 1) * gap;            // 갈매기 묶음 높이
+  const top = (48 - height) / 2 + (rank.star ? 6 : 0);
+  let paths = "";
+  for (let i = 0; i < n; i++) {
+    const y = top + i * gap;
+    paths += `<path d="M7 ${y + 11} L24 ${y} L41 ${y + 11}" stroke="#e9e4d0" stroke-width="5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>`;
+  }
+  const star = rank.star
+    ? `<polygon points="24,1 26.2,6.2 31.8,6.6 27.5,10.1 28.9,15.6 24,12.7 19.1,15.6 20.5,10.1 16.2,6.6 21.8,6.2" fill="#d4a017"/>`
+    : "";
+  return `<svg width="${w}" height="${w}" viewBox="0 0 48 48">${star}${paths}</svg>`;
+}
+
+function rankInsigniaHtml(rank, size = 52) {
+  return `<div class="insignia ${rank.nco ? "nco" : ""}" style="width:${size}px;height:${size}px">${insigniaInner(rank, size)}</div>`;
 }
 
 
@@ -196,10 +276,10 @@ function newDaily() {
 // 게임 상태 (이게 통째로 저장돼요)
 // ==================================================
 
-function newState(name = "", discharges = 0) {
+function newState(name = "") {
   const now = Date.now();
   return {
-    version: 3,
+    version: 4,
     name,
     level: 1,
     xp: 0,
@@ -208,9 +288,9 @@ function newState(name = "", discharges = 0) {
     staminaBonus: 0,
     drill: 5,
     spirit: 5,
+    command: 0,            // 지휘력 (간부가 되면 올라가요)
     items: {},             // { 장비id: 강화 단계(1~10) }
     examsPassed: 0,        // 이번 복무에서 통과한 진급 심사 수
-    discharges,
     createdAt: now,
     lastRegen: now,
     medals: {},            // { 훈장id: true }
@@ -283,7 +363,7 @@ function cleanState(raw) {
     staminaBonus: num(raw.staminaBonus, 0, 0, 600),   // 체력 단련 200번(+3씩)까지
     drill: num(raw.drill, 5),
     spirit: num(raw.spirit, 5),
-    discharges: int(raw.discharges, 0),
+    command: num(raw.command, 0),
     createdAt: num(raw.createdAt, base.createdAt),
     lastRegen: num(raw.lastRegen, base.lastRegen, 0, Date.now()),
     items: {},
@@ -307,6 +387,9 @@ function cleanState(raw) {
     });
   }
   s.stats.bestLevel = Math.max(s.stats.bestLevel, s.level);
+
+  // 버전 3 이하: 그때는 병장 3호봉(18)이 최고였어요 → 경험치를 채워서 바로 "전역 신고"를 할 수 있게
+  if ((Number(raw.version) || 1) < 4 && s.level === 18) s.xp = xpNeeded(18);
 
   // 진급 심사: 예전 저장은 지금 계급까지는 통과한 것으로 처리
   const rankIndex = RANKS.indexOf(getRank(s.level));
@@ -401,9 +484,18 @@ function totalSpirit() {
   return state.spirit + itemBonus("spirit");
 }
 
-// 행사력 = 제식×2 + 정신력
+function totalCommand() {
+  return state.command + itemBonus("command");
+}
+
+// 간부(하사 이상)인지
+function isNco(level = state.level) {
+  return !!getRank(level).nco;
+}
+
+// 행사력 = 제식×2 + 정신력 + 지휘력×3
 function eventPower() {
-  return totalDrill() * 2 + totalSpirit();
+  return totalDrill() * 2 + totalSpirit() + totalCommand() * 3;
 }
 
 // 행사 성공 확률 (10% ~ 97%)
@@ -420,10 +512,6 @@ function greatChance() {
 
 function percent(x) {
   return Math.round(x * 100) + "%";
-}
-
-function bonusPercent(discharges) {
-  return Math.round(discharges * DISCHARGE_XP_BONUS * 100);
 }
 
 function isMaxLevel() {
@@ -455,6 +543,7 @@ function examRequirements() {
   const have = {
     drill: totalDrill(),
     spirit: totalSpirit(),
+    command: totalCommand(),
     success: state.stats.success,
     spinBest: state.stats.spinBest,
     tossBest: state.stats.tossBest
@@ -476,6 +565,10 @@ function canTakeExam() {
 
 function takeExam() {
   if (!canTakeExam()) return;
+  if (getRank().sign) {
+    startSignCeremony();    // 전역… 인 줄 알았지만
+    return;
+  }
 
   const nextRank = RANKS[RANKS.indexOf(getRank()) + 1].name;
   state.examsPassed++;
@@ -485,11 +578,131 @@ function takeExam() {
 
   showModal(`
     <div class="big">${icon("clipboard", 64)}</div>
-    <h2>진급 심사 합격!</h2>
-    <p>심사관: "제식, 정신 자세 모두 훌륭하다. ${nextRank} 진급을 승인한다!"</p>
+    <h2>${getRank(state.level - 1).examTitle ? "장기복무 선발!" : "진급 심사 합격!"}</h2>
+    <p>심사관: "${isNco() ? "지휘력, 정신 자세 모두 훌륭하다." : "제식, 정신 자세 모두 훌륭하다."} ${nextRank} 진급을 승인한다!"</p>
     <div class="modal-buttons"><button class="btn" data-close>감사합니다!</button></div>
   `, showPendingLevelUp);
   FX.play("success");
+}
+
+
+// ==================================================
+// 전역… 인 줄 알았지만 (병장 → 하사)
+// ① 전역식 → ② "서류 하나만 사인하고 가라" → 손가락으로 사인
+// → ③ 서류 제목 공개: 전문하사 임용 지원서 → 하사 임관
+// ==================================================
+
+function startSignCeremony() {
+  const name = escapeHtml(state.name);
+
+  // ① 전역식
+  showModal(`
+    <div class="big">${icon("beret", 72)}</div>
+    <h2>전역을 축하합니다!</h2>
+    <p>${name} 병장, 그동안 정말 수고 많았다.</p>
+    <p class="help">이제 사회로 나갈 시간이에요.</p>
+    <div class="modal-buttons"><button class="btn" id="sg-next">충성! 전역을 신고합니다</button></div>
+  `, null, { closeOnBackground: false });
+  FX.play("fanfare");
+  FX.confetti(120);
+  document.getElementById("sg-next").addEventListener("click", signStep);
+
+  // ② 사인
+  function signStep() {
+    showModal(`
+      <h2>잠깐!</h2>
+      <p>행정보급관: "아 맞다, 가기 전에 서류 하나만 사인하고 가라.<br>전역 관련 서류야~ 별거 아니야."</p>
+      <div class="paper">
+        <div class="paper-title hidden-title">□□□□ 지원서</div>
+        <div class="paper-lines"><i></i><i></i><i></i></div>
+        <div class="paper-row"><span>성명</span><b>${name}</b></div>
+        <div class="paper-row"><span>서명</span><small>아래 칸에 손가락으로 사인하세요</small></div>
+        <canvas class="sign-pad" id="sign-pad"></canvas>
+      </div>
+      <div class="modal-buttons">
+        <button class="btn gray" id="sg-clear">다시 쓰기</button>
+        <button class="btn" id="sg-done" disabled>사인 완료</button>
+      </div>
+    `, null, { closeOnBackground: false });
+
+    const canvas = document.getElementById("sign-pad");
+    const done = document.getElementById("sg-done");
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(dpr, dpr);
+    ctx.lineWidth = 2.6;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "#1a2b6b";
+
+    let drawing = false;
+    let last = null;
+    let inked = 0;
+
+    const pos = e => {
+      const r = canvas.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    canvas.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      drawing = true;
+      last = pos(e);
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    canvas.addEventListener("pointermove", e => {
+      if (!drawing) return;
+      e.preventDefault();
+      const p = pos(e);
+      ctx.beginPath();
+      ctx.moveTo(last.x, last.y);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      inked += Math.hypot(p.x - last.x, p.y - last.y);
+      last = p;
+      if (inked > 120) done.disabled = false;
+    });
+    const stop = () => { drawing = false; };
+    canvas.addEventListener("pointerup", stop);
+    canvas.addEventListener("pointercancel", stop);
+
+    document.getElementById("sg-clear").addEventListener("click", () => {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      inked = 0;
+      done.disabled = true;
+    });
+    done.addEventListener("click", () => revealStep(canvas.toDataURL("image/png")));
+  }
+
+  // ③ 공개
+  function revealStep(signature) {
+    showModal(`
+      <div class="paper reveal">
+        <div class="paper-title">전문하사 임용 지원서</div>
+        <div class="paper-lines"><i></i><i></i><i></i></div>
+        <div class="paper-row"><span>성명</span><b>${name}</b></div>
+        <div class="paper-row"><span>서명</span></div>
+        <img class="sign-img" src="${signature}" alt="">
+        <div class="stamp">접수 완료</div>
+      </div>
+      <h2 class="gasp">…예?</h2>
+      <p>행정보급관: "축하한다! 내일부터 <b>하사</b>다.<br>짐은 간부 숙소로 옮겨 놔라~"</p>
+      <div class="modal-buttons"><button class="btn" id="sg-ok">…충성.</button></div>
+    `, null, { closeOnBackground: false });
+    FX.play("fail");
+    setTimeout(() => { FX.shake(); FX.play("whistle"); }, 450);
+
+    document.getElementById("sg-ok").addEventListener("click", () => {
+      closeModal();
+      state.examsPassed++;
+      addXp(0);              // 막혀 있던 레벨업 진행 → 하사 1호봉
+      save();
+      render();
+      showPendingLevelUp();  // 하사 임관 축하
+    });
+  }
 }
 
 
@@ -566,8 +779,7 @@ let pendingLevelUp = null;
 function addXp(amount) {
   if (isMaxLevel()) return 0;
 
-  const bonus = 1 + state.discharges * DISCHARGE_XP_BONUS;
-  const gained = Math.round(amount * bonus);
+  const gained = Math.round(amount);
   const oldLevel = state.level;
   const oldRank = getRank().name;
   const wasBlocked = isExamBlocked() && state.xp >= xpNeeded(state.level);
@@ -585,7 +797,9 @@ function addXp(amount) {
   if (isExamBlocked()) {
     state.xp = Math.min(state.xp, xpNeeded(state.level));
     if (!wasBlocked && state.xp >= xpNeeded(state.level)) {
-      setTimeout(() => toast("경험치가 가득 찼어요! 훈련 탭에서 진급 심사를 받으세요"), 300);
+      setTimeout(() => toast(getRank().sign
+        ? "경험치가 가득 찼어요! 훈련 탭에서 전역 신고를 하세요"
+        : "경험치가 가득 찼어요! 훈련 탭에서 진급 심사를 받으세요"), 300);
     }
   }
 
@@ -607,12 +821,16 @@ function showPendingLevelUp() {
     const rank = pendingPromotion;
     pendingPromotion = null;
     pendingLevelUp = null;
+    const firstNco = getRank().nco && getRank().from === NCO_START;
     showModal(`
-      <div class="big">${insigniaHtml(getRank().bars, 72)}</div>
-      <h2>${rank} 진급!</h2>
-      <p>${escapeHtml(state.name)} ${rank}, 진급을 축하합니다!</p>
+      <div class="big">${rankInsigniaHtml(getRank(), 72)}</div>
+      <h2>${firstNco ? "하사 임관!" : `${rank} 진급!`}</h2>
+      <p>${firstNco
+        ? `${escapeHtml(state.name)} 하사, 임관을 축하합니다.<br>이제 당신은 <b>간부</b>입니다.`
+        : `${escapeHtml(state.name)} ${rank}, 진급을 축하합니다!`}</p>
       <p>${rankLabel()} · 체력이 모두 회복됐어요</p>
-      ${isMaxLevel() ? "<p class='reward'>최고 레벨 달성! 기록 탭에서 전역할 수 있어요</p>" : ""}
+      ${firstNco ? "<p class='reward'>간부 훈련 · 행사 지휘 · 지휘력 해금</p>" : ""}
+      ${isMaxLevel() ? "<p class='reward'>원사 최고 호봉 달성! 부대의 전설이 되었습니다</p>" : ""}
       <div class="modal-buttons"><button class="btn" data-close>충성!</button></div>
     `);
     FX.play("fanfare");
@@ -625,7 +843,7 @@ function showPendingLevelUp() {
     FX.play("levelup");
     FX.float("호봉 UP!", "level", "#3fb950");
     toast(isMaxLevel()
-      ? "병장 최고 호봉 달성! 기록 탭에서 전역할 수 있어요"
+      ? "원사 최고 호봉 달성! 부대의 전설이 되었습니다"
       : `${rankLabel()} 진급! 체력 회복`);
   }
   return false;
@@ -763,7 +981,7 @@ function claimMedal(id) {
 // ==================================================
 
 function doTraining(id) {
-  const t = TRAININGS.find(x => x.id === id);
+  const t = currentTrainings().find(x => x.id === id);
   if (!t) return;
   if (trainingMaxed(t)) {
     toast(`${t.name}은 ${t.limit}번까지만 할 수 있어요`);
@@ -794,7 +1012,7 @@ function doTraining(id) {
 // ==================================================
 
 function doEvent(id) {
-  const ev = EVENTS.find(x => x.id === id);
+  const ev = currentEvents().find(x => x.id === id);
   if (!ev || state.level < ev.level || !useStamina(ev.cost)) return;
 
   const chance = successChance(ev);
@@ -916,45 +1134,6 @@ function buyConsumable(id) {
 
 
 // ==================================================
-// 전역 (최고 레벨에서 처음부터 다시, 대신 경험치 보너스)
-// ==================================================
-
-function discharge() {
-  if (!isMaxLevel()) return;
-
-  confirmModal(
-    "전역하시겠어요?",
-    `이병부터 다시 시작해요. 장비와 포상점수는 반납하지만,<br>
-     훈장과 복무 기록은 남고<br>
-     <b class="reward">다음 복무부터 경험치 +${bonusPercent(state.discharges + 1)}%</b> 보너스를 받아요.`,
-    "전역하기",
-    () => {
-      const old = state;
-      state = newState(old.name, old.discharges + 1);
-      // 전역해도 남는 것들
-      state.stats = old.stats;
-      state.medals = old.medals;
-      state.attendance = old.attendance;
-      state.daily = old.daily;
-      state.createdAt = old.createdAt;
-      save();
-      render();
-      showModal(`
-        <div class="big">${icon("beret", 72)}</div>
-        <h2>전역을 축하합니다!</h2>
-        <p>${escapeHtml(state.name)} 님, 그동안 수고 많으셨습니다.</p>
-        <p class="reward">${state.discharges}번째 전역 · 경험치 +${bonusPercent(state.discharges)}%</p>
-        <p>다시 이병으로 재입대합니다!</p>
-        <div class="modal-buttons"><button class="btn" data-close>충성!</button></div>
-      `);
-      FX.play("fanfare");
-      FX.confetti(120);
-    }
-  );
-}
-
-
-// ==================================================
 // 저장 코드 / 초기화
 // ==================================================
 
@@ -1069,8 +1248,8 @@ function renderStatus() {
   const need = xpNeeded(state.level);
 
   const insignia = document.getElementById("insignia");
-  insignia.className = "insignia";
-  insignia.innerHTML = "<span></span>".repeat(rank.bars);
+  insignia.className = "insignia" + (rank.nco ? " nco" : "");
+  insignia.innerHTML = rank.nco ? insigniaInner(rank, 52) : "<span></span>".repeat(rank.bars);
 
   document.getElementById("rank").textContent = rankLabel();
   document.getElementById("name").textContent = state.name;
@@ -1087,8 +1266,8 @@ function renderStatus() {
     hobongLabel = "최고 호봉";
     hobongText = "MAX";
   } else if (isExamBlocked()) {
-    hobongLabel = `${nextRank.name} 진급 심사까지`;
-    if (examWaiting) hobongText = "심사 대기 중";
+    hobongLabel = rank.sign ? "전역 신고까지" : `${nextRank.name} ${rank.examTitle || "진급 심사"}까지`;
+    if (examWaiting) hobongText = rank.sign ? "전역 신고 대기" : "심사 대기 중";
   }
 
   document.getElementById("hobong-label").textContent = hobongLabel;
@@ -1099,10 +1278,12 @@ function renderStatus() {
   // ② 계급 진급 바 (병장은 전역까지)
   const rp = rankProgress();
   let rankText = `남은 경험치 ${fmt(rp.total - rp.done)}`;
-  if (isMaxLevel()) rankText = "전역 가능!";
-  else if (examWaiting) rankText = "진급 심사 대기";
+  if (isMaxLevel()) rankText = "MAX";
+  else if (examWaiting) rankText = rank.sign ? "전역 신고 대기" : "진급 심사 대기";
 
-  document.getElementById("rank-label").textContent = nextRank ? `${nextRank.name} 진급까지` : "전역까지";
+  // 병장일 땐 "하사 진급까지"라고 쓰면 반전이 들키니까 "전역까지"
+  document.getElementById("rank-label").textContent =
+    rank.sign ? "전역까지" : nextRank ? `${nextRank.name} 진급까지` : "최고 호봉까지";
   document.getElementById("rank-text").textContent = rankText;
   document.getElementById("rank-bar").style.width = (rp.done / rp.total * 100) + "%";
 
@@ -1121,6 +1302,9 @@ function renderStatus() {
   document.getElementById("stat-drill").textContent = fmt(totalDrill());
   document.getElementById("stat-spirit").textContent = fmt(totalSpirit());
   document.getElementById("stat-power").textContent = fmt(eventPower());
+  document.getElementById("stat-command").textContent = fmt(totalCommand());
+  document.querySelector(".stats").classList.toggle("nco", isNco());
+  document.body.classList.toggle("nco-mode", isNco());
 
   // 받을 보상이 있으면 임무 탭에 빨간 점
   const missionTab = document.querySelector('[data-panel="mission"]');
@@ -1130,7 +1314,28 @@ function renderStatus() {
 function renderExamCard() {
   if (!isExamBlocked()) return "";
 
-  const nextRank = RANKS[RANKS.indexOf(getRank()) + 1].name;
+  const rank = getRank();
+  if (rank.sign) {
+    const ready = state.xp >= xpNeeded(state.level);
+    return `
+    <div class="card exam">
+      <div class="exam-title">${icon("beret", 22)} 전역 신고</div>
+      <div class="help">${ready
+        ? "드디어 전역입니다! 그동안 고생 많았어요."
+        : "경험치를 가득 채우면 전역 신고를 할 수 있어요."}</div>
+      <ul class="req-list">
+        <li class="${ready ? "ok" : ""}">
+          <span>${icon(ready ? "check" : "fail", 14)} 경험치</span>
+          <span>${ready ? "가득" : percent(state.xp / xpNeeded(state.level))} / 가득</span>
+        </li>
+      </ul>
+      <button class="btn wide" data-exam ${ready ? "" : "disabled"}>전역하기</button>
+    </div>
+  `;
+  }
+
+  const nextRank = RANKS[RANKS.indexOf(rank) + 1].name;
+  const examTitle = rank.examTitle || `${nextRank} 진급 심사`;
   const xpFull = state.xp >= xpNeeded(state.level);
   const reqs = examRequirements();
 
@@ -1141,8 +1346,8 @@ function renderExamCard() {
 
   return `
     <div class="card exam">
-      <div class="exam-title">${icon("clipboard", 22)} ${nextRank} 진급 심사</div>
-      <div class="help">조건을 모두 채우고 심사를 받아야 ${nextRank}으로 진급해요.</div>
+      <div class="exam-title">${icon("clipboard", 22)} ${examTitle}</div>
+      <div class="help">조건을 모두 채우고 심사를 받아야 ${nextRank}${rank.examTitle ? "(장기복무)" : ""}로 진급해요.</div>
       <ul class="req-list">
         ${rows.map(r => `
           <li class="${r.ok ? "ok" : ""}">
@@ -1159,9 +1364,9 @@ function renderExamCard() {
 function renderTrain() {
   let html = renderExamCard();
 
-  html += `<div class="section-title">기본 훈련 · 체력 10 · 경험치 +${trainingXp()}</div>`;
+  html += `<div class="section-title">${isNco() ? "간부 훈련" : "기본 훈련"} · 경험치 +${trainingXp()}</div>`;
 
-  html += TRAININGS.map(t => {
+  html += currentTrainings().map(t => {
     const maxed = trainingMaxed(t);
     const limitText = t.limit ? ` · ${fmt(Math.min(trainingCount(t), t.limit))}/${t.limit}회` : "";
     return `
@@ -1182,9 +1387,10 @@ function renderTrain() {
 }
 
 function renderEvents() {
-  let html = `<div class="section-title">내 행사력 ${fmt(eventPower())} (제식×2 + 정신력) · 대성공 확률 ${percent(greatChance())}</div>`;
+  const formula = isNco() ? "제식×2 + 정신력 + 지휘력×3" : "제식×2 + 정신력";
+  let html = `<div class="section-title">내 행사력 ${fmt(eventPower())} (${formula}) · 대성공 확률 ${percent(greatChance())}</div>`;
 
-  html += EVENTS.map(ev => {
+  html += currentEvents().map(ev => {
     const locked = state.level < ev.level;
     return `
       <div class="action ${locked ? "locked" : ""}">
@@ -1198,7 +1404,7 @@ function renderEvents() {
                  체력 ${ev.cost} · 경험치 ${ev.xp} · 포상 ${ev.points}점`}
           </div>
         </div>
-        <button class="btn" data-event="${ev.id}" ${locked || state.stamina < ev.cost ? "disabled" : ""}>출동</button>
+        <button class="btn" data-event="${ev.id}" ${locked || state.stamina < ev.cost ? "disabled" : ""}>${isNco() ? "지휘" : "출동"}</button>
       </div>
     `;
   }).join("");
@@ -1264,16 +1470,18 @@ function renderMissions() {
   `;
 
   const owned = MEDALS.filter(m => state.medals[m.id]).length;
-  html += `<div class="section-title">훈장 ${owned} / ${MEDALS.length} · 전역해도 유지</div>`;
+  html += `<div class="section-title">훈장 ${owned} / ${MEDALS.length}</div>`;
   html += `<div class="medals">`;
   html += MEDALS.map(m => {
     const has = state.medals[m.id];
     const ready = !has && m.check(state);
+    // 간부편 훈장은 병장 때까지 비밀 (반전이 들키지 않게)
+    const hidden = m.secret && !has && !ready && !isNco();
     return `
       <div class="medal ${has ? "owned" : ready ? "ready" : ""}">
         <div class="medal-icon">${icon(has || ready ? m.icon : "lock", 34)}</div>
-        <div class="medal-name">${m.name}</div>
-        <div class="medal-desc">${m.desc}</div>
+        <div class="medal-name">${hidden ? "???" : m.name}</div>
+        <div class="medal-desc">${hidden ? "비밀 훈장" : m.desc}</div>
         ${ready
           ? `<button class="btn" data-medal="${m.id}">받기 +${fmt(m.points)}</button>`
           : `<div class="medal-desc">${has ? "수여 완료" : `포상 ${fmt(m.points)}점`}</div>`}
@@ -1339,7 +1547,6 @@ function renderRecord() {
   const s = state.stats;
   const days = Math.floor((Date.now() - state.createdAt) / 86400000) + 1;
   const successRate = s.events ? percent(s.success / s.events) : "-";
-  const bonus = bonusPercent(state.discharges);
   const medals = MEDALS.filter(m => state.medals[m.id]).length;
 
   const box = (ico, label, value) =>
@@ -1349,7 +1556,7 @@ function renderRecord() {
     <div class="section-title">복무 기록</div>
     <div class="records">
       ${box("calendar", "복무일", days + "일째")}
-      ${box("beret", "전역 횟수", state.discharges + "회" + (bonus ? ` (+${bonus}%)` : ""))}
+      ${isNco() ? box("megaphone", "지휘력", fmt(totalCommand())) : ""}
       ${box("dumbbell", "훈련", fmt(s.trainings) + "회")}
       ${box("rifle", "총 돌리기 최고", s.spinBest + " / 10점")}
       ${box("toss", "던져잡기 최고", s.tossBest + " / 20점")}
@@ -1364,17 +1571,6 @@ function renderRecord() {
       ${box("medalSilver", "누적 포상점수", fmt(s.pointsEarned) + "점")}
     </div>
   `;
-
-  if (isMaxLevel()) {
-    html += `
-      <div class="section-title">전역</div>
-      <div class="card">
-        <p class="help">최고 레벨을 달성했어요! 전역하면 이병부터 다시 시작하는 대신
-          다음 복무 동안 경험치를 더 받아요. 훈장과 복무 기록은 그대로 남아요.</p>
-        <button class="btn wide" data-discharge>전역하기</button>
-      </div>
-    `;
-  }
 
   html += `
     <div class="section-title">저장</div>
@@ -1457,19 +1653,22 @@ function toast(text) {
 // 이름 정하기 (처음 시작할 때)
 // ==================================================
 
-// 관리자(테스트) 계정: 이름을 이 이름으로 하면 모든 것이 만렙이 돼요
-const ADMIN_NAME = "김병장";
+// 관리자(테스트) 계정: 이름을 이렇게 하면 만렙이 돼요
+//  김병장 → 병장 만렙 (바로 전역 신고 → 전문하사 사인 장면을 볼 수 있어요)
+//  김원사 → 원사 만렙 (모든 것이 최고)
+const ADMIN_NAMES = { "김병장": 18, "김원사": MAX_LEVEL };
 
-function makeAdmin() {
-  state.level = MAX_LEVEL;
-  state.xp = 0;
-  state.examsPassed = RANKS.filter(r => r.exam).length;
+function makeAdmin(level) {
+  state.level = level;
+  state.xp = level >= MAX_LEVEL ? 0 : xpNeeded(level);
+  state.examsPassed = RANKS.indexOf(getRank(level));
   ITEMS.forEach(item => { state.items[item.id] = MAX_ITEM_LEVEL; });
   state.points = 999999;
   state.drill = Math.max(state.drill, 999);
   state.spirit = Math.max(state.spirit, 999);
+  if (level >= NCO_START) state.command = Math.max(state.command, 999);
   const st = state.stats;
-  st.bestLevel = MAX_LEVEL;
+  st.bestLevel = Math.max(st.bestLevel, level);
   st.spinBest = 10;
   st.tossBest = 20;
   st.personalBest = PERSONAL.beats * 2;
@@ -1498,13 +1697,14 @@ function askName(isRename = false) {
       return;
     }
     state.name = name;
-    const admin = name === ADMIN_NAME;
-    if (admin) makeAdmin();
+    const adminLevel = ADMIN_NAMES[name];
+    const admin = !!adminLevel;
+    if (admin) makeAdmin(adminLevel);
     save();
     render();
     closeModal();
     if (admin) {
-      toast(`충성! ${name}님, 관리자 계정입니다 (모든 것이 만렙)`);
+      toast(`충성! ${name}님, 관리자 계정입니다 (${getRank().name} 만렙)`);
       FX.play("fanfare");
       FX.confetti();
       if (!isRename) checkAttendance();
@@ -1547,7 +1747,6 @@ document.querySelector(".container").addEventListener("click", e => {
   else if (d.medal) claimMedal(d.medal);
   else if ("exam" in d) takeExam();
   else if (d.game) startMinigame(d.game);
-  else if ("discharge" in d) discharge();
   else if ("export" in d) showExportCode();
   else if ("import" in d) showImportCode();
   else if ("rename" in d) askName(true);

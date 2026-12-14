@@ -29,7 +29,7 @@ const STRETCH = {
 };
 
 function stretchHeal(perfect) {
-  const h = STRETCH.heal[getRank().name] || STRETCH.heal["이병"];
+  const h = STRETCH.heal[getRank().name] || STRETCH.heal[isNco() ? "병장" : "이병"];
   return perfect ? h.perfect : h.win;
 }
 
@@ -61,8 +61,9 @@ const PERSONAL = {
 
 // ==================================================
 // 계급별 난이도와 보상
-// 계급 단계: 0=이병, 1=일병, 2=상병, 3=병장
-// 같은 미니게임도 계급이 오를수록 어려워지고, 보상도 커져요.
+// 계급 단계: 0=이병, 1=일병, 2=상병, 3=병장, 4=하사, 5=중사, 6=상사, 7=원사
+// 같은 미니게임도 계급이 오를수록 어려워지고(병장이 최고 난이도), 보상도 커져요.
+// 간부는 병장 보상에 하사 ×1.5, 중사 ×2, 상사 ×2.5, 원사 ×3을 받아요.
 // ==================================================
 
 function rankTier() {
@@ -82,11 +83,13 @@ const MINI_REWARDS = {
 // 경험치·제식은 점수 비율만큼, 포상점수는 절반 이상부터(만점이면 1.5배), 정신력은 80% 이상일 때
 function miniReward(game, ratio) {
   const table = MINI_REWARDS[game];
-  const base = table[rankTier()] || table.filter(Boolean).pop();
+  const tier = rankTier();
+  const base = table[Math.min(3, tier)] || table.filter(Boolean).pop();
+  const mult = tier > 3 ? 1 + (tier - 3) * 0.5 : 1;    // 간부 보상 배수
   ratio = Math.max(0, Math.min(1, ratio));
   return {
-    xp: Math.round(base.xp * ratio),
-    points: ratio >= 0.5 ? Math.round(base.points * ratio * (ratio >= 1 ? 1.5 : 1)) : 0,
+    xp: Math.round(base.xp * mult * ratio),
+    points: ratio >= 0.5 ? Math.round(base.points * mult * ratio * (ratio >= 1 ? 1.5 : 1)) : 0,
     drill: Math.floor((base.drill || 0) * ratio),
     spirit: ratio >= 0.8 ? (base.spirit || 0) : 0
   };
@@ -146,7 +149,7 @@ const MINI_DIFF = {
 };
 
 function diff(game, key) {
-  return MINI_DIFF[game][key][rankTier()];
+  return MINI_DIFF[game][key][Math.min(3, rankTier())];   // 간부는 병장 난이도
 }
 
 const MINIGAMES = [
