@@ -249,6 +249,19 @@ const ICONS = {
     </g>
     <path d="M13 3l3-2 3 2" stroke="${C.white}" stroke-width="1.5" fill="none"/>`,
 
+  personal: `
+    <circle cx="13" cy="6" r="3.2" fill="${C.white}"/>
+    <rect x="10" y="10" width="6" height="11" rx="2" fill="${C.olive}"/>
+    <rect x="10.5" y="21" width="2.2" height="8" fill="${C.olive}"/>
+    <rect x="13.3" y="21" width="2.2" height="8" fill="${C.olive}"/>
+    <rect x="9" y="2.5" width="8" height="2" rx="1" fill="${C.gold}"/>
+    <g transform="rotate(8 21 16)">
+      <rect x="20" y="3" width="1.6" height="12" fill="${C.steel}"/>
+      <rect x="19.2" y="14" width="3.2" height="8" rx="1" fill="${C.brown}"/>
+      <rect x="19.6" y="21" width="2.6" height="7" rx="1" fill="${C.brown}"/>
+    </g>
+    <path d="M16 12l4 3" stroke="${C.white}" stroke-width="2" stroke-linecap="round"/>`,
+
   medalBronze: medalShape(C.olive, C.bronze),
   medalSilver: medalShape("#2c5aa0", C.silver),
   medalGold: medalShape(C.red, C.gold)

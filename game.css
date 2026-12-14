@@ -912,3 +912,81 @@ a.btn {
   font-size: 12px;
   color: #777;
 }
+
+/* ===== 개인동작 미니게임 ===== */
+.pd-hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  color: #aaa;
+  font-size: 14px;
+  margin-bottom: 6px;
+}
+.pd-hud i {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 6px;
+  border: 1px solid #444;
+  color: #555;
+  font-style: normal;
+  font-size: 11px;
+}
+.pd-hud i.on { background: #c0392b; border-color: #c0392b; color: #fff; }
+
+.pd-stage {
+  position: relative;
+  height: 240px;
+  margin: 6px 0 10px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 50% 55%, #262626 0%, #161616 70%);
+  overflow: hidden;
+}
+.pd-move {
+  position: absolute;
+  top: 14px;
+  left: 0;
+  right: 0;
+  font-size: 22px;
+  font-weight: 800;
+  color: #e9e4d0;
+  letter-spacing: 0.02em;
+}
+.pd-target, .pd-ring {
+  position: absolute;
+  left: 50%;
+  top: 58%;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.pd-target {
+  background: rgba(212, 160, 23, 0.18);
+  border: 3px solid #d4a017;
+  box-shadow: 0 0 14px rgba(212, 160, 23, 0.35);
+}
+.pd-ring {
+  border: 3px solid #e9e4d0;
+  pointer-events: none;
+}
+.pd-combo {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  right: 0;
+  font-weight: 800;
+  color: #d4a017;
+  min-height: 20px;
+}
+.pd-combo.pop { animation: pd-pop 0.25s ease-out; }
+@keyframes pd-pop {
+  from { transform: scale(1.4); }
+  to { transform: scale(1); }
+}
+.pd-stage.hit-perfect .pd-target { animation: pd-flash-gold 0.3s ease-out; }
+.pd-stage.hit-good .pd-target { animation: pd-flash-green 0.3s ease-out; }
+.pd-stage.hit-miss .pd-target { animation: pd-flash-red 0.3s ease-out; }
+@keyframes pd-flash-gold { from { background: #d4a017; transform: translate(-50%, -50%) scale(1.25); } }
+@keyframes pd-flash-green { from { background: #3fb950; transform: translate(-50%, -50%) scale(1.15); } }
+@keyframes pd-flash-red { from { background: #c0392b; border-color: #c0392b; } }

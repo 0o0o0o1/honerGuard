@@ -13,7 +13,7 @@ const BASE_STAMINA = 100;
 const REGEN_SECONDS = 20;          // 체력 1 회복에 걸리는 시간(초)
 const DISCHARGE_XP_BONUS = 0.1;    // 전역 1번마다 경험치 +10%
 // 게임을 고칠 때마다 이 날짜를 바꿔 주세요 (기록 탭 맨 아래에 표시)
-const LAST_UPDATED = "2026.12.13";
+const LAST_UPDATED = "2026.12.14";
 
 const MAX_ITEM_LEVEL = 10;         // 장비 최대 강화 단계
 
@@ -132,6 +132,7 @@ const MEDALS = [
   { id: "rank4",       icon: "medalGold", name: "병장 진급",        desc: "병장 달성",            points: 600,  check: s => s.stats.bestLevel >= RANKS[3].from },
   { id: "stretch20",   icon: "medalSilver", name: "근무 요령",        desc: "몰래 스트레칭 20회 성공",  points: 400,  check: s => s.stats.stretchWins >= 20 },
   { id: "stretch_p10", icon: "medalGold",   name: "투명 인간",        desc: "한 번도 안 걸리고 10회",   points: 800,  check: s => s.stats.stretchPerfect >= 10 },
+  { id: "personal50", icon: "medalGold",   name: "개인동작의 정석",   desc: "개인동작 50점 이상",       points: 1500, check: s => s.stats.personalBest >= 50 },
   { id: "toss18",      icon: "medalGold",   name: "던져잡기 달인",     desc: "던져잡기 18점 이상",       points: 1000, check: s => s.stats.tossBest >= 18 },
   { id: "upgrade5",    icon: "medalSilver", name: "장비 관리병",      desc: "장비 하나를 +5 강화",    points: 400,  check: s => Object.values(s.items).some(lv => lv >= 5) },
   { id: "upgrade10",   icon: "medalGold", name: "광택의 달인",      desc: "장비 하나를 +10 강화",   points: 1500, check: s => Object.values(s.items).some(lv => lv >= 10) },
@@ -212,6 +213,8 @@ function newState(name = "", discharges = 0) {
       tosses: 0,
       tossBest: 0,
       tossDrops: 0,
+      personals: 0,
+      personalBest: 0,
       events: 0,
       success: 0,
       great: 0,
@@ -1328,6 +1331,7 @@ function renderRecord() {
       ${box("dumbbell", "훈련", fmt(s.trainings) + "회")}
       ${box("rifle", "총 돌리기 최고", s.spinBest + " / 10점")}
       ${box("toss", "던져잡기 최고", s.tossBest + " / 20점")}
+      ${box("personal", "개인동작 최고", s.personalBest + " / 60점")}
       ${box("stretch", "몰래 스트레칭", fmt(s.stretchWins) + "회 성공")}
       ${box("fail", "떨어뜨린 총", fmt(s.tossDrops) + "번")}
       ${box("pennant", "행사 출동", fmt(s.events) + "회")}

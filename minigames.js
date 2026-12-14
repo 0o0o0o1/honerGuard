@@ -45,6 +45,17 @@ const TOSS = {
   rounds: 5
 };
 
+const PERSONAL = {
+  unlockLevel: 16,      // 병장 1호봉부터
+  cost: 25,
+  beats: 30,            // 동작 수
+  startInterval: 1.4,   // 처음 박자 간격(초)
+  endInterval: 0.45,    // 마지막 박자 간격(초)
+  perfectMs: 70,        // 이 안에 누르면 완벽 (2점)
+  goodMs: 160,          // 이 안에 누르면 성공 (1점)
+  maxMiss: 3            // 3번 실수하면 끝
+};
+
 const MINIGAMES = [
   {
     id: "stretch", icon: "stretch", name: "몰래 스트레칭", unlockLevel: STRETCH.unlockLevel,
@@ -63,6 +74,12 @@ const MINIGAMES = [
     desc: () => `목표 높이로 던지고 받기! 체력 ${TOSS.cost} · 최고 ${state.stats.tossBest}/20점`,
     canPlay: () => state.stamina >= TOSS.cost,
     start: () => startToss()
+  },
+  {
+    id: "personal", icon: "personal", name: "개인동작", unlockLevel: PERSONAL.unlockLevel,
+    desc: () => `점점 빨라지는 박자에 맞춰 탭! 체력 ${PERSONAL.cost} · 최고 ${state.stats.personalBest}/${PERSONAL.beats * 2}점`,
+    canPlay: () => state.stamina >= PERSONAL.cost,
+    start: () => startPersonal()
   }
 ];
 
@@ -785,4 +802,222 @@ function startToss() {
   }
 
   nextRound();
+}
+
+
+// ==================================================
+// ④ 개인동작 (병장)
+// 바깥 링이 줄어들어 가운데 원에 딱 겹치는 순간 탭!
+// 처음엔 느리다가 점점 빨라져요. 완벽 2점, 성공 1점, 30동작 최대 60점.
+// 3번 실수(늦음·헛동작)하면 그 자리에서 끝나요.
+// ==================================================
+
+const PERSONAL_MOVES = [
+  "차렷", "받들어총", "세워총", "어깨총", "앞에총",
+  "우로어깨총", "좌로어깨총", "세워총", "받들어총", "검사총"
+];
+
+function startPersonal() {
+  if (state.level < PERSONAL.unlockLevel) return;
+  if (!useStamina(PERSONAL.cost)) return;
+
+  save();
+  render();
+
+  showModal(`
+    <h2>개인동작</h2>
+    <div class="pd-hud">
+      <span id="pd-count"></span>
+      <span id="pd-miss"></span>
+    </div>
+    <div class="pd-stage">
+      <div class="pd-move" id="pd-move">준비</div>
+      <div class="pd-target"></div>
+      <div class="pd-ring" id="pd-ring"></div>
+      <div class="pd-combo" id="pd-combo"></div>
+    </div>
+    <div class="spin-msg" id="pd-msg">링이 가운데 원에 겹칠 때 탭!</div>
+    <button class="btn spin-btn" id="pd-btn">동작!</button>
+  `, null, { closeOnBackground: false });
+
+  const $ = id => document.getElementById(id);
+  const myBtn = $("pd-btn");
+
+  // 박자 시각표 만들기: 간격이 점점 짧아져요
+  const LEAD_IN = 1.2;                        // 시작 전 준비 시간(초)
+  const times = [];
+  let t = LEAD_IN + PERSONAL.startInterval;
+  const intervals = [];
+  for (let i = 0; i < PERSONAL.beats; i++) {
+    const k = PERSONAL.beats === 1 ? 1 : i / (PERSONAL.beats - 1);
+    // 처음엔 천천히, 뒤로 갈수록 확 빨라지게
+    const gap = PERSONAL.startInterval - (PERSONAL.startInterval - PERSONAL.endInterval) * Math.pow(k, 0.8);
+    intervals.push(gap);
+    if (i > 0) t += gap;
+    times.push(t);
+  }
+
+  let start = performance.now();
+  let current = 0;          // 지금 판정할 박자 번호
+  let score = 0;
+  let perfects = 0;
+  let goods = 0;
+  let misses = 0;
+  let combo = 0;
+  let bestCombo = 0;
+  let ended = false;
+
+  function now() { return (performance.now() - start) / 1000; }
+
+  function updateHud() {
+    $("pd-count").textContent = `${Math.min(current + 1, PERSONAL.beats)} / ${PERSONAL.beats} 동작`;
+    let html = "";
+    for (let i = 0; i < PERSONAL.maxMiss; i++) html += `<i class="${i < misses ? "on" : ""}">실수</i>`;
+    $("pd-miss").innerHTML = html;
+  }
+  updateHud();
+
+  function showMsg(text, cls) {
+    const msg = $("pd-msg");
+    msg.textContent = text;
+    msg.className = "spin-msg " + cls;
+  }
+
+  function showCombo() {
+    const el = $("pd-combo");
+    el.textContent = combo >= 3 ? `${combo} 연속!` : "";
+    el.classList.remove("pop");
+    void el.offsetWidth;
+    if (combo >= 3) el.classList.add("pop");
+  }
+
+  function flashStage(cls) {
+    const stage = document.querySelector(".pd-stage");
+    if (!stage) return;
+    stage.classList.remove("hit-perfect", "hit-good", "hit-miss");
+    void stage.offsetWidth;
+    stage.classList.add(cls);
+  }
+
+  function miss(text) {
+    misses++;
+    combo = 0;
+    showCombo();
+    showMsg(text, "miss");
+    flashStage("hit-miss");
+    FX.play("drop");
+    FX.shake();
+    updateHud();
+    if (misses >= PERSONAL.maxMiss) finish();
+  }
+
+  function advance() {
+    current++;
+    updateHud();
+    if (current >= PERSONAL.beats) setTimeout(finish, 350);
+  }
+
+  function press(e) {
+    if (e) e.preventDefault();
+    if (ended || current >= PERSONAL.beats) return;
+    const diff = (now() - times[current]) * 1000;   // 음수면 빠름, 양수면 늦음
+    const ad = Math.abs(diff);
+
+    if (ad <= PERSONAL.perfectMs) {
+      score += 2; perfects++; combo++;
+      showMsg("완벽! 착!", "perfect");
+      flashStage("hit-perfect");
+      FX.play("perfect");
+    } else if (ad <= PERSONAL.goodMs) {
+      score += 1; goods++; combo++;
+      showMsg(diff < 0 ? "성공! (조금 빠름)" : "성공! (조금 늦음)", "good");
+      flashStage("hit-good");
+      FX.play("catch");
+    } else if (diff < 0) {
+      // 링이 나오기도 전(준비 중)에 누른 건 무시
+      if (-diff / 1000 > intervals[current]) return;
+      // 링이 줄어드는 중인데 너무 일찍 눌렀다
+      miss("헛동작! 너무 빨라요");
+      return;
+    } else {
+      return;   // 늦은 건 tick에서 처리
+    }
+    bestCombo = Math.max(bestCombo, combo);
+    showCombo();
+    advance();
+  }
+
+  function tick() {
+    if (ended) return;
+    if (!document.body.contains(myBtn)) { cleanup(); return; }   // 창이 닫히면 멈춘다
+    const tt = now();
+
+    // 판정 시간을 넘겨 버린 박자는 실수
+    if (current < PERSONAL.beats && (tt - times[current]) * 1000 > PERSONAL.goodMs) {
+      miss("늦었다!");
+      if (ended) return;
+      advance();
+      if (current >= PERSONAL.beats) return;
+    }
+
+    if (current < PERSONAL.beats) {
+      const gap = intervals[current];
+      const left = times[current] - tt;                 // 박자까지 남은 시간
+      const p = Math.max(0, Math.min(1, left / gap));   // 1 → 0 으로 줄어듦
+      const ring = $("pd-ring");
+      ring.style.transform = `translate(-50%, -50%) scale(${1 + p * 1.6})`;
+      ring.style.opacity = left > gap ? 0 : 1;
+      $("pd-move").textContent = tt < LEAD_IN ? "준비" : PERSONAL_MOVES[current % PERSONAL_MOVES.length];
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function key(e) {
+    if (e.code !== "Space" || e.repeat || !document.body.contains(myBtn)) return;
+    press(e);
+  }
+
+  function cleanup() {
+    document.removeEventListener("keydown", key);
+  }
+
+  function finish() {
+    if (ended) return;
+    ended = true;
+    cleanup();
+
+    const max = PERSONAL.beats * 2;
+    const xp = addXp(Math.round(score * (3 + state.level * 1.5)));
+    const drillGain = Math.floor(score / 6);
+    const spiritGain = score >= 50 ? 3 : score >= 40 ? 1 : 0;
+
+    state.drill += drillGain;
+    state.spirit += spiritGain;
+    state.stats.personals++;
+    state.stats.personalBest = Math.max(state.stats.personalBest, score);
+    trackDaily("train");
+
+    save();
+    render();
+
+    const gains = [`경험치 +${xp}`];
+    if (drillGain) gains.push(`제식 +${drillGain}`);
+    if (spiritGain) gains.push(`정신력 +${spiritGain}`);
+    const cleared = misses < PERSONAL.maxMiss;
+
+    showModal(`
+      <div class="big">${icon(score >= 50 ? "medalGold" : score >= 35 ? "medalSilver" : "medalBronze", 64)}</div>
+      <h2>${score}점 / ${max}점</h2>
+      <p>${cleared ? `${PERSONAL.beats}동작 완주!` : `${Math.min(current + 1, PERSONAL.beats)}번째 동작에서 중단`} · 완벽 ${perfects} · 성공 ${goods} · 최고 ${bestCombo}연속</p>
+      <p class="reward">${gains.join(" · ")}</p>
+      <div class="modal-buttons"><button class="btn" data-close>확인</button></div>
+    `, showPendingLevelUp);
+    if (score >= 50) { FX.play("great"); FX.confetti(60); }
+    else FX.play(score >= 35 ? "success" : "fail");
+  }
+
+  myBtn.addEventListener("pointerdown", press);
+  myBtn.addEventListener("contextmenu", e => e.preventDefault());
+  document.addEventListener("keydown", key);
+  requestAnimationFrame(tick);
 }
