@@ -1287,10 +1287,10 @@ a.btn {
 .rank-list li:nth-child(2) .rank-no { color: #c0c6cc; }
 .rank-list li:nth-child(3) .rank-no { color: #b0753a; }
 .rank-list li.me { background: rgba(212,160,23,0.14); border-radius: 8px; }
-.rank-no { width: 40px; font-weight: bold; }
-.rank-tier { width: 40px; }
-.rank-time { flex: 1; color: #bbb; }
-.rank-me { background: #d4a017; color: #111; font-size: 11px; font-weight: bold; padding: 1px 7px; border-radius: 9px; }
+.rank-no { width: 40px; flex-shrink: 0; font-weight: bold; white-space: nowrap; }
+.rank-tier { width: 92px; flex-shrink: 0; white-space: nowrap; }
+.rank-time { flex: 1; color: #bbb; white-space: nowrap; }
+.rank-me { flex-shrink: 0; background: #d4a017; color: #111; font-size: 11px; font-weight: bold; padding: 1px 7px; border-radius: 9px; }
 .rank-total { text-align: right; margin: 2px 0 6px; }
 .rank-mine { margin: 8px 0; font-size: 15px; }
 .rank-mine small { color: #999; }
