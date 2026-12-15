@@ -736,7 +736,9 @@ function startSpin() {
     else FX.play(score >= 5 ? "success" : "fail");
   }
 
-  $("spin-btn").addEventListener("click", press);
+  // 손가락이 닿는 순간 바로 멈춰요 (click은 손을 뗄 때라 늦어요)
+  myBtn.addEventListener("pointerdown", e => { e.preventDefault(); press(); });
+  myBtn.addEventListener("contextmenu", e => e.preventDefault());
   nextRound();
 }
 
@@ -1405,6 +1407,7 @@ function startCrackdown() {
 // "하나 둘 셋 넷" 다음 마디에서, 표시된 박자에 예령(받들어—)과 동령(총!)을 탭!
 // 둘 다 정확하면 병사들이 칼같이 일제히, 어긋나면 제각각 움직여요.
 // 한 회 최대 4점 (예령 2 + 동령 2), 8회.
+// 회차가 오를수록: 빨라지고 · 박자 위치가 바뀌고 · 엇박 · 가짜 구령 · 박자 외우기.
 // ==================================================
 
 const COMMAND_CALLS = [
@@ -1418,6 +1421,7 @@ function startCommand() {
   render();
 
   const step = ncoStep(5);
+  const BEAT_NAMES = ["하나", "둘", "셋", "넷"];
   showModal(`
     <h2>구령 지휘</h2>
     <div class="pd-hud"><span id="cm-round"></span><span id="cm-score">0점</span></div>
@@ -1426,7 +1430,7 @@ function startCommand() {
     </div>
     <div class="cm-call" id="cm-call">준비</div>
     <div class="cm-beats" id="cm-beats">
-      ${Array.from({ length: 8 }, (_, i) => `<span data-b="${i}">${["하나", "둘", "셋", "넷"][i % 4]}</span>`).join("")}
+      ${Array.from({ length: 8 }, (_, i) => `<span data-b="${i}">${BEAT_NAMES[i % 4]}</span>`).join("")}
     </div>
     <div class="spin-msg" id="cm-msg">금색 박자에 맞춰 탭! (예령 → 동령)</div>
     <button class="btn spin-btn" id="cm-btn">구령!</button>
@@ -1437,29 +1441,82 @@ function startCommand() {
   const dots = [...document.querySelectorAll("#cm-beats span")];
   const men = [...document.querySelectorAll(".cm-man")];
 
-  const PERFECT = 60, GOOD = 130, WINDOW = 230;   // ms
-  let round = 0, total = 0, perfects = 0, roundScore = 0;
-  let beatGap = 0, t0 = 0, targets = [], ended = false, call = null;
+  const WINDOW = 230;   // ms
+  let PERFECT = 70, GOOD = 140;
+  let round = 0, total = 0, perfects = 0, roundScore = 0, fooled = 0;
+  let beatGap = 0, t0 = 0, notes = [], ended = false, call = null, hideAt = 99, shown = true;
+
+  const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+
+  // 회차별 규칙: 위치는 반박자 단위(0~7) — 홀수면 엇박("둘+" = 둘과 셋 사이)
+  function roundRule(r) {
+    let pairs;
+    if (r === 1) pairs = [[0, 4]];
+    else if (r === 2) pairs = [[0, 4], [2, 6]];
+    else if (r === 3) pairs = [[0, 6], [2, 4], [0, 2], [4, 6], [2, 6]];
+    else {
+      pairs = [];
+      for (let a = 0; a < 8; a++) for (let b = a + 2; b < 8; b++) {
+        if (r >= 5 && a % 2 === 0 && b % 2 === 0) continue;   // 5회차부터 엇박 꼭 포함
+        pairs.push([a, b]);
+      }
+    }
+    return {
+      pair: pick(pairs),
+      decoys: r >= 7 ? 2 : r >= 4 ? 1 : 0,        // 가짜 구령(빨간 박자)
+      hideAt: r >= 7 ? 2 : r >= 5 ? 4 : 99,       // 이 박자부터 표시가 사라져요 (외워서!)
+      tip: r === 2 ? "박자 위치가 바뀌어요" :
+           r === 3 ? "점점 빨라져요" :
+           r === 4 ? "빨간 박자는 가짜 구령! 누르지 마세요" :
+           r === 5 ? "엇박(+)과 박자 외우기 시작!" :
+           r === 7 ? "표시가 금방 사라져요. 가짜 구령 2개!" :
+           r === 8 ? "마지막 회! 칼같이!" : ""
+    };
+  }
 
   function setupRound() {
     round++;
     roundScore = 0;
-    call = COMMAND_CALLS[(round - 1) % COMMAND_CALLS.length];
-    // 회차와 계급이 오를수록 빨라져요
-    beatGap = Math.max(0.36, 0.62 - round * 0.022 - step * 0.04);
-    // 4회차부터 박자 위치가 바뀌어요 (1·3박 → 2·4박 또는 1·4박)
-    const pairs = round < 4 ? [[0, 2]] : [[0, 2], [1, 3], [0, 3], [1, 2]];
-    const [a, b] = pairs[Math.floor(Math.random() * pairs.length)];
+    call = pick(COMMAND_CALLS);
+    // 회차와 계급이 오를수록 빨라지고 판정이 엄격해져요
+    beatGap = Math.max(0.34, 0.66 - (round - 1) * 0.04 - step * 0.03);
+    PERFECT = Math.max(45, 72 - round * 3 - step * 3);
+    GOOD = Math.max(100, 145 - round * 4 - step * 4);
+
+    const rule = roundRule(round);
+    hideAt = rule.hideAt;
     t0 = performance.now() / 1000 + 0.5;
-    targets = [
-      { beat: 4 + a, time: t0 + (4 + a) * beatGap, done: false, word: call[0] + "—" },
-      { beat: 4 + b, time: t0 + (4 + b) * beatGap, done: false, word: call[1] + "!" }
+    const at = p => t0 + (8 + p) * beatGap / 2;
+    const [a, b] = rule.pair;
+    notes = [
+      { pos: a, time: at(a), done: false, word: call[0] + "—" },
+      { pos: b, time: at(b), done: false, word: call[1] + "!" }
     ];
+    // 가짜 구령: 진짜와 다른 칸에 놓아요
+    const used = new Set(notes.map(n => n.pos >> 1));
+    for (let k = 0; k < rule.decoys; k++) {
+      const free = [0, 1, 2, 3, 4, 5, 6, 7].filter(p => !used.has(p >> 1));
+      if (!free.length) break;
+      const p = pick(free);
+      used.add(p >> 1);
+      notes.push({ pos: p, time: at(p), done: false, fake: true });
+    }
+    notes.sort((x, y) => x.time - y.time);
+
     dots.forEach((d, i) => {
-      d.className = i === targets[0].beat || i === targets[1].beat ? "target" : i < 4 ? "count" : "";
+      d.className = i < 4 ? "count" : "";
+      d.textContent = BEAT_NAMES[i % 4];
     });
+    notes.forEach(n => {
+      const d = dots[4 + (n.pos >> 1)];
+      d.classList.add(n.fake ? "fake" : "target");
+      if (n.pos % 2) { d.classList.add("half"); d.textContent = BEAT_NAMES[n.pos >> 1] + "+"; }
+    });
+    shown = true;
     $("cm-round").textContent = `${round} / ${COMMANDO.rounds}회 · ${call[0]}${call[1]}`;
     $("cm-call").textContent = "준비";
+    $("cm-call").className = "cm-call";
+    if (rule.tip) { $("cm-msg").textContent = rule.tip; $("cm-msg").className = "spin-msg"; }
     men.forEach(m => { m.className = "cm-man"; m.style.animationDelay = ""; });
   }
 
@@ -1479,6 +1536,20 @@ function startCommand() {
     $("cm-score").textContent = `${total}점`;
   }
 
+  function fooledBy(n) {
+    // 가짜 구령에 반응: 1점 감점
+    n.done = true;
+    fooled++;
+    if (total > 0) { total--; roundScore--; }
+    $("cm-call").textContent = "...?";
+    $("cm-call").className = "cm-call miss";
+    $("cm-msg").textContent = "가짜 구령에 속았다! -1점";
+    $("cm-msg").className = "spin-msg miss";
+    FX.play("drop");
+    FX.shake();
+    $("cm-score").textContent = `${total}점`;
+  }
+
   function squadMove() {
     // 둘 다 정확: 일제히 / 조금 어긋남: 물결 / 엉망: 제각각
     const kind = roundScore >= 4 ? "sync" : roundScore >= 2 ? "wave" : "mess";
@@ -1490,16 +1561,30 @@ function startCommand() {
     if (kind === "mess") FX.shake();
   }
 
+  const realDone = () => notes.every(n => n.fake || n.done);
+
   function press(e) {
     if (e) e.preventDefault();
     if (ended) return;
     const t = performance.now() / 1000;
-    const target = targets.find(x => !x.done);
-    if (!target) return;
-    const dt = (t - target.time) * 1000;
+    // 가장 가까운 박자(진짜든 가짜든)에 맞춰 판정
+    let best = null, bestD = Infinity;
+    notes.forEach(n => {
+      if (n.done) return;
+      const d = Math.abs(t - n.time) * 1000;
+      if (d < bestD) { bestD = d; best = n; }
+    });
+    if (!best) return;
+    const dt = (t - best.time) * 1000;
     if (dt < -WINDOW) return;            // 너무 일찍: 무시
-    judge(target, dt);
-    if (targets.every(x => x.done)) squadMove();
+    if (best.fake) {
+      if (bestD > GOOD) return;          // 가짜 박자 근처가 아니면 무시
+      fooledBy(best);
+      return;
+    }
+    const wasDone = realDone();
+    judge(best, dt);
+    if (!wasDone && realDone()) squadMove();
   }
 
   function tick() {
@@ -1508,11 +1593,21 @@ function startCommand() {
     const beat = Math.floor((t - t0) / beatGap);
     dots.forEach((d, i) => d.classList.toggle("now", i === beat));
 
-    // 지나간 목표는 0점 처리
-    targets.forEach(x => {
+    // 외우기 회차: 표시를 지워요
+    if (shown && beat >= hideAt) {
+      shown = false;
+      dots.forEach((d, i) => {
+        d.classList.remove("target", "fake", "half");
+        d.textContent = BEAT_NAMES[i % 4];
+      });
+    }
+
+    // 지나간 박자 처리 (진짜는 0점, 가짜는 잘 참음)
+    notes.forEach(x => {
       if (!x.done && (t - x.time) * 1000 > WINDOW) {
+        if (x.fake) { x.done = true; return; }
         judge(x, WINDOW + 1);
-        if (targets.every(y => y.done)) squadMove();
+        if (realDone()) squadMove();
       }
     });
 
@@ -1527,7 +1622,7 @@ function startCommand() {
     ended = true;
     const max = COMMANDO.rounds * 4;
     ncoResult("command", "구령", total, `${total}점 / ${max}점`, total / max,
-      `칼박자 ${perfects}번 / ${COMMANDO.rounds * 2}번`, "commandBest");
+      `칼박자 ${perfects}번 / ${COMMANDO.rounds * 2}번 · 가짜 구령에 속음 ${fooled}번`, "commandBest");
   }
 
   myBtn.addEventListener("pointerdown", press);

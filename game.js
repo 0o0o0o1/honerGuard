@@ -230,6 +230,7 @@ const MEDALS = [
   { id: "upgrade10",   icon: "medalGold", name: "광택의 달인",      desc: "장비 하나를 +10 강화",   points: 1500, check: s => Object.values(s.items).some(lv => lv >= 10) },
   { id: "honor",       icon: "medalGold",   name: "명예 전역",         desc: "원사 명예 전역 (엔딩)",   points: 10000, secret: true, check: s => s.retired },
   { id: "duty10",      icon: "medalSilver", name: "당직 사관",        desc: "당직 근무 10회",         points: 1500, check: s => s.stats.duties >= 10, secret: true },
+  { id: "rankFirst",   icon: "medalGold",   name: "전군 최강 의장대",   desc: "익명 랭킹 1위 달성",      points: 5000, check: s => s.stats.rankFirst >= 1 },
   { id: "dutyPerfect", icon: "medalGold", name: "이상 무!",          desc: "당직 근무 5/5 완벽 대처", points: 2000, check: s => s.stats.dutyPerfect >= 1, secret: true },
   { id: "attend7",     icon: "medalBronze", name: "개근",            desc: "일일 점호 7일 연속",     points: 300,  check: s => s.attendance.best >= 7 },
   { id: "attend30",    icon: "medalGold", name: "한 달 개근",       desc: "일일 점호 30일 연속",    points: 1500, check: s => s.attendance.best >= 30 }
@@ -348,6 +349,7 @@ function newState(name = "") {
       papers: 0,
       duties: 0,
       dutyPerfect: 0,
+      rankFirst: 0,
       events: 0,
       success: 0,
       great: 0,

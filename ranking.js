@@ -136,6 +136,7 @@ async function rankSubmit() {
     }, token);
     r.sentKey = key;
     rankCache.at = 0;            // 목록 다시 받기
+    if (!state.stats.rankFirst) setTimeout(rankFetch, 500);   // 1위 했는지 확인
   } catch (err) {
     // 거절되면 이번 접속 동안은 같은 기록을 다시 보내지 않아요 (다음 접속 때 다시 시도)
     rankFailKey = key;
@@ -200,6 +201,13 @@ async function rankFetch() {
     rankCache.total = total;
     rankCache.myRank = better >= 0 ? better + 1 : 0;
     rankCache.error = "";
+    // 랭킹 1위 달성 → 훈장 (한 번 받으면 순위가 내려가도 유지)
+    if (rankCache.myRank === 1 && rankEligible() && !state.stats.rankFirst) {
+      state.stats.rankFirst = 1;
+      GameSave.save(state);
+      if (typeof render === "function") render();
+      if (typeof toast === "function") toast("랭킹 1위! 훈장 '전군 최강 의장대'를 받을 수 있어요");
+    }
   } catch (err) {
     rankCache.error = "랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
   } finally {

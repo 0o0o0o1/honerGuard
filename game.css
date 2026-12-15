@@ -553,6 +553,9 @@ input[type="text"] {
 .spin-msg.miss { color: #f66; }
 
 .spin-btn {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
   width: 100%;
   padding: 18px;
   font-size: 20px;
@@ -1293,3 +1296,8 @@ a.btn {
 .rank-mine small { color: #999; }
 .rank-buttons { display: flex; gap: 8px; }
 .rank-buttons .btn { flex: 1; }
+.cm-beats span.fake { border-color: #c0392b; color: #f66; }
+.cm-beats span.fake.now { background: #c0392b; color: #fff; }
+.cm-beats span.half.target { background: linear-gradient(90deg, #222 50%, rgba(212,160,23,.35) 50%); }
+.cm-beats span.half.fake { background: linear-gradient(90deg, #222 50%, rgba(192,57,43,.35) 50%); }
+.cm-beats span.half.now { background: #e9e4d0; color: #111; }
