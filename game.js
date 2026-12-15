@@ -322,6 +322,9 @@ function newState(name = "") {
     examsPassed: 0,        // 이번 복무에서 통과한 진급 심사 수
     retired: false,        // 원사 명예 전역(엔딩)을 봤는지
     retiredAt: 0,
+    everAdmin: false,      // 관리자 이름을 한 번이라도 썼으면 랭킹 제외
+    rankAt: { 0: now },    // { 계급 번호: 그 계급을 단 시각 } (랭킹용)
+    ranking: { joined: false, uid: "", refresh: "", sentKey: 0 },
     createdAt: now,
     lastRegen: now,
     medals: {},            // { 훈장id: true }
@@ -405,6 +408,7 @@ function cleanState(raw) {
     admin: raw.admin === true,
     retired: raw.retired === true,
     retiredAt: num(raw.retiredAt, 0),
+    everAdmin: raw.everAdmin === true || raw.admin === true,
     createdAt: num(raw.createdAt, base.createdAt),
     lastRegen: num(raw.lastRegen, base.lastRegen, 0, Date.now()),
     items: {},
@@ -464,6 +468,26 @@ function cleanState(raw) {
       s.daily.bought[c.id] = int(d.bought && d.bought[c.id], 0);
     });
   }
+
+  // 랭킹: 계급을 단 시각 (예전 저장은 모르니까 지금 계급은 "지금" 단 것으로)
+  s.rankAt = {};
+  if (raw.rankAt && typeof raw.rankAt === "object") {
+    Object.keys(raw.rankAt).forEach(k => {
+      const t = Number(raw.rankAt[k]);
+      if (Number.isInteger(+k) && t > 0) s.rankAt[k] = t;
+    });
+  }
+  const tierNow = RANKS.indexOf(getRank(s.level));
+  if (!s.rankAt[0]) s.rankAt[0] = s.createdAt;
+  if (!s.rankAt[tierNow]) s.rankAt[tierNow] = tierNow === 0 ? s.createdAt : Date.now();
+
+  const rk = raw.ranking && typeof raw.ranking === "object" ? raw.ranking : {};
+  s.ranking = {
+    joined: rk.joined === true,
+    uid: typeof rk.uid === "string" ? rk.uid : "",
+    refresh: typeof rk.refresh === "string" ? rk.refresh : "",
+    sentKey: num(rk.sentKey, 0)
+  };
 
   return s;
 }
@@ -889,6 +913,7 @@ function showServiceDiary(isEnding) {
 
 function save() {
   GameSave.save(state);
+  if (typeof rankSync === "function") rankSync();
 }
 
 
@@ -985,7 +1010,10 @@ function addXp(amount) {
     state.stats.bestLevel = Math.max(state.stats.bestLevel, state.level);
 
     const newRank = getRank().name;
-    if (newRank !== oldRank) pendingPromotion = newRank;
+    if (newRank !== oldRank) {
+      pendingPromotion = newRank;
+      state.rankAt[RANKS.indexOf(getRank())] = Date.now();   // 랭킹용 진급 시각
+    }
     else pendingLevelUp = state.level;
   }
 
@@ -1539,7 +1567,9 @@ function showImportCode() {
     }
 
     try {
+      const keepRanking = state.ranking;
       state = cleanState(GameSave.importCode(code));
+      if (!state.ranking.uid && keepRanking.uid) state.ranking = keepRanking;
       regenStamina();
       save();
       render();
@@ -1558,7 +1588,9 @@ function resetGame() {
     "모두 지우기",
     () => {
       GameSave.clear();
+      const keepRanking = state.ranking;   // 랭킹 번호는 남겨요 (서버엔 최고 기록만 남아요)
       state = newState();
+      state.ranking = keepRanking;
       render();
       askName();
     },
@@ -1939,6 +1971,7 @@ function renderRecord() {
   `;
 
   html += `
+    ${typeof rankBoxHtml === "function" ? rankBoxHtml() : ""}
     <div class="section-title">저장</div>
     <div class="card">
       <p class="help">진행 상황은 <b>이 기기의 이 브라우저</b>에 자동으로 저장돼요.
@@ -2041,6 +2074,7 @@ function endAdminAtSign() {
 
 function makeAdmin(level) {
   state.admin = true;          // 최대 체력 1000
+  state.everAdmin = true;      // 관리자 계정은 랭킹 제외 (사인 후에도)
   state.level = level;
   state.xp = level >= MAX_LEVEL ? 0 : xpNeeded(level);
   state.examsPassed = RANKS.indexOf(getRank(level));
