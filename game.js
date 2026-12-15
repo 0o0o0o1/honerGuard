@@ -13,7 +13,7 @@ const NCO_START = 19;              // 하사 1호봉 (전문하사편 시작)
 const BASE_STAMINA = 100;
 const REGEN_SECONDS = 20;          // 체력 1 회복에 걸리는 시간(초)
 // 게임을 고칠 때마다 이 날짜를 바꿔 주세요 (기록 탭 맨 아래에 표시)
-const LAST_UPDATED = "2026.12.14";
+const LAST_UPDATED = "2026.12.15";
 
 const MAX_ITEM_LEVEL = 10;         // 장비 최대 강화 단계
 

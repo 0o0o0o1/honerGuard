@@ -171,31 +171,34 @@ async function rankCount(where) {
 }
 
 async function rankFetch() {
-  if (rankCache.loading) return;
+  if (rankCache.loading) { rankCache.again = true; return; }   // 끝나고 한 번 더
   rankCache.loading = true;
+  rankCache.again = false;
   rankRefreshBox();
   try {
-    const data = await rankPost(`${RANK_DOCS}:runQuery`, {
-      structuredQuery: {
-        from: [{ collectionId: "ranking" }],
-        orderBy: [{ field: { fieldPath: "key" }, direction: "DESCENDING" }],
-        limit: RANK_TOP
-      }
-    });
+    const r = state.ranking;
+    const mineKey = r.joined && r.sentKey > 0 ? r.sentKey : 0;
+    // 목록, 전체 인원, 내 순위를 한꺼번에 받아요
+    const [data, total, better] = await Promise.all([
+      rankPost(`${RANK_DOCS}:runQuery`, {
+        structuredQuery: {
+          from: [{ collectionId: "ranking" }],
+          orderBy: [{ field: { fieldPath: "key" }, direction: "DESCENDING" }],
+          limit: RANK_TOP
+        }
+      }),
+      rankCount(null),
+      mineKey ? rankCount({
+        fieldFilter: { field: { fieldPath: "key" }, op: "GREATER_THAN", value: { integerValue: String(mineKey) } }
+      }) : Promise.resolve(-1)
+    ]);
     rankCache.list = (Array.isArray(data) ? data : []).filter(x => x.document).map(x => ({
       id: x.document.name.split("/").pop(),
       tier: rankField(x.document.fields.tier),
       elapsed: rankField(x.document.fields.elapsed)
     }));
-    rankCache.total = await rankCount(null);
-    const r = state.ranking;
-    rankCache.myRank = 0;
-    if (r.joined && r.sentKey > 0) {
-      const better = await rankCount({
-        fieldFilter: { field: { fieldPath: "key" }, op: "GREATER_THAN", value: { integerValue: String(r.sentKey) } }
-      });
-      rankCache.myRank = better + 1;
-    }
+    rankCache.total = total;
+    rankCache.myRank = better >= 0 ? better + 1 : 0;
     rankCache.error = "";
   } catch (err) {
     rankCache.error = "랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
@@ -203,6 +206,7 @@ async function rankFetch() {
     rankCache.at = Date.now();
     rankCache.loading = false;
     rankRefreshBox();
+    if (rankCache.again) setTimeout(rankFetch, 0);
   }
 }
 
