@@ -219,6 +219,9 @@
       <div class="install-guide">
         <img src="tiger-logo.png" alt="" class="install-logo">
         ${html}
+        <p class="install-save-tip"><b>게임 기록 옮기기</b><br>
+          홈 화면 앱과 브라우저는 저장 공간이 따로라서, 추가한 앱에서는 기록이 처음부터 시작될 수 있어요.
+          게임 <b>기록</b> 탭의 <b>저장 코드 복사</b>로 코드를 복사한 뒤, 새 앱의 <b>기록</b> 탭에서 <b>저장 코드 불러오기</b>로 붙여 넣으면 그대로 이어서 할 수 있어요.</p>
         <button class="install-guide-close" type="button">확인</button>
       </div>
     `;
