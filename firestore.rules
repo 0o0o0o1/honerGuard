@@ -6,16 +6,20 @@ service cloud.firestore {
   match /databases/{database}/documents {
 
     match /ranking/{uid} {
-      // 계급, 걸린 시간, 정렬용 숫자, 게임 시작 시각, 갱신 시각만 허용 (이름 같은 다른 칸은 거절)
+      // 계급, 호봉, 걸린 시간, 정렬용 숫자, 게임 시작 시각, 갱신 시각만 허용 (이름 같은 다른 칸은 거절)
       function validEntry(d) {
-        return d.keys().hasOnly(['tier', 'elapsed', 'key', 'startedAt', 'updatedAt', 'v'])
-          && d.keys().hasAll(['tier', 'elapsed', 'key', 'startedAt', 'updatedAt', 'v'])
-          && d.v == 1
+        return d.keys().hasOnly(['tier', 'level', 'elapsed', 'key', 'startedAt', 'updatedAt', 'v'])
+          && d.keys().hasAll(['tier', 'level', 'elapsed', 'key', 'startedAt', 'updatedAt', 'v'])
+          && d.v == 2
           && d.tier is int && d.tier >= 0 && d.tier <= 7
+          // 호봉(1~36)은 그 계급 범위 안이어야 해요
+          && d.level is int
+          && d.level >= [1, 4, 10, 16, 19, 23, 28, 33][d.tier]
+          && d.level <= [3, 9, 15, 18, 22, 27, 32, 36][d.tier]
           && d.elapsed is int && d.elapsed < 100000000
           // 계급별 최소 시간(초): 말이 안 되게 빠른 기록은 거절
           && d.elapsed >= [0, 0, 43200, 129600, 216000, 259200, 345600, 432000][d.tier]
-          && d.key == d.tier * 10000000000 + (9999999999 - d.elapsed)
+          && d.key == d.level * 10000000000 + (9999999999 - d.elapsed)
           && d.startedAt is timestamp
           && d.startedAt >= timestamp.date(2025, 1, 1)
           && d.startedAt + duration.value(d.elapsed, 's') <= request.time + duration.value(1, 'h')

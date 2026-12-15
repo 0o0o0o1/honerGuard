@@ -1467,7 +1467,7 @@ function startCommand() {
       hideAt: r >= 7 ? 2 : r >= 5 ? 4 : 99,       // 이 박자부터 표시가 사라져요 (외워서!)
       tip: r === 2 ? "박자 위치가 바뀌어요" :
            r === 3 ? "점점 빨라져요" :
-           r === 4 ? "빨간 박자는 가짜 구령! 누르지 마세요" :
+           r === 4 ? "빨간 박자는 가짜 구령! 누르면 -2점" :
            r === 5 ? "엇박(+)과 박자 외우기 시작!" :
            r === 7 ? "표시가 금방 사라져요. 가짜 구령 2개!" :
            r === 8 ? "마지막 회! 칼같이!" : ""
@@ -1537,13 +1537,15 @@ function startCommand() {
   }
 
   function fooledBy(n) {
-    // 가짜 구령에 반응: 1점 감점
+    // 가짜 구령에 반응: 2점 감점
     n.done = true;
     fooled++;
-    if (total > 0) { total--; roundScore--; }
+    const minus = Math.min(2, total);
+    total -= minus;
+    roundScore -= minus;
     $("cm-call").textContent = "...?";
     $("cm-call").className = "cm-call miss";
-    $("cm-msg").textContent = "가짜 구령에 속았다! -1점";
+    $("cm-msg").textContent = "가짜 구령에 속았다! -2점";
     $("cm-msg").className = "spin-msg miss";
     FX.play("drop");
     FX.shake();

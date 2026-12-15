@@ -325,6 +325,7 @@ function newState(name = "") {
     retiredAt: 0,
     everAdmin: false,      // 관리자 이름을 한 번이라도 썼으면 랭킹 제외
     rankAt: { 0: now },    // { 계급 번호: 그 계급을 단 시각 } (랭킹용)
+    levelAt: now,          // 지금 호봉을 단 시각 (랭킹용)
     ranking: { joined: false, uid: "", refresh: "", sentKey: 0 },
     createdAt: now,
     lastRegen: now,
@@ -482,6 +483,9 @@ function cleanState(raw) {
   const tierNow = RANKS.indexOf(getRank(s.level));
   if (!s.rankAt[0]) s.rankAt[0] = s.createdAt;
   if (!s.rankAt[tierNow]) s.rankAt[tierNow] = tierNow === 0 ? s.createdAt : Date.now();
+  // 지금 호봉을 단 시각 (예전 저장: 계급 첫 호봉이면 진급 시각, 아니면 "지금")
+  const lvAt = Number(raw.levelAt);
+  s.levelAt = lvAt > 0 ? lvAt : s.level === getRank(s.level).from ? s.rankAt[tierNow] : Date.now();
 
   const rk = raw.ranking && typeof raw.ranking === "object" ? raw.ranking : {};
   s.ranking = {
@@ -1010,6 +1014,7 @@ function addXp(amount) {
   if (state.level > oldLevel) {
     fillStamina();     // 레벨이 오르면 체력을 꽉 채워 준다
     state.stats.bestLevel = Math.max(state.stats.bestLevel, state.level);
+    state.levelAt = Date.now();     // 랭킹용 호봉 단 시각
 
     const newRank = getRank().name;
     if (newRank !== oldRank) {

@@ -1,7 +1,7 @@
 // ==================================================
 // 의장대 키우기 - 익명 랭킹
 // 서버(Firebase)에 저장하는 것은 딱 이것뿐이에요:
-//   계급(tier), 그 계급을 다는 데 걸린 시간(elapsed), 정렬용 숫자(key), 게임 시작 시각, 갱신 시각
+//   계급(tier), 호봉(level), 그 호봉을 다는 데 걸린 시간(elapsed), 정렬용 숫자(key), 게임 시작 시각, 갱신 시각
 // 이름·기기 정보·위치는 보내지 않아요. 글을 쓰는 칸도 없어요.
 // 기기마다 자동으로 만들어지는 무작위 번호(익명 로그인)로만 구분해요.
 // ==================================================
@@ -38,16 +38,21 @@ function rankTierIndex() {
   return Math.max(0, RANKS.indexOf(getRank()));
 }
 
-// 지금 계급을 다는 데 걸린 시간(초)
+// 지금 호봉을 다는 데 걸린 시간(초)
 function rankElapsed() {
-  const tier = rankTierIndex();
-  const reached = state.rankAt[tier] || Date.now();
+  const reached = state.levelAt || state.rankAt[rankTierIndex()] || Date.now();
   return Math.max(0, Math.round((reached - state.createdAt) / 1000));
 }
 
-// 정렬용 숫자: 계급이 높을수록, 같은 계급이면 빠를수록 큼
-function rankKey(tier, elapsed) {
-  return tier * 10000000000 + (9999999999 - elapsed);
+// 정렬용 숫자: 호봉(레벨)이 높을수록, 같은 호봉이면 빠를수록 큼
+function rankKey(level, elapsed) {
+  return level * 10000000000 + (9999999999 - elapsed);
+}
+
+// "병장 2호봉"
+function rankLevelName(level, tier) {
+  const rank = level ? getRank(level) : RANKS[tier] || RANKS[0];
+  return level ? `${rank.name} ${level - rank.from + 1}호봉` : rank.name;
 }
 
 function rankDuration(sec) {
@@ -111,7 +116,8 @@ async function rankSubmit() {
   if (!r.joined || !rankEligible() || rankBusy) return;
   const tier = rankTierIndex();
   const elapsed = rankElapsed();
-  const key = rankKey(tier, elapsed);
+  const level = state.level;
+  const key = rankKey(level, elapsed);
   if (key <= r.sentKey || key === rankFailKey) return;
   if (elapsed < RANK_FLOOR[tier]) return;
 
@@ -125,10 +131,11 @@ async function rankSubmit() {
           name,
           fields: {
             tier: { integerValue: String(tier) },
+            level: { integerValue: String(level) },
             elapsed: { integerValue: String(elapsed) },
             key: { integerValue: String(key) },
             startedAt: { timestampValue: new Date(state.createdAt).toISOString() },
-            v: { integerValue: "1" }
+            v: { integerValue: "2" }
           }
         },
         updateTransforms: [{ fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }]
@@ -150,7 +157,7 @@ async function rankSubmit() {
 function rankSync() {
   const r = state.ranking;
   if (!r || !r.joined || !rankEligible()) return;
-  const key = rankKey(rankTierIndex(), rankElapsed());
+  const key = rankKey(state.level, rankElapsed());
   if (key <= r.sentKey || key === rankFailKey) return;
   clearTimeout(rankSyncTimer);
   rankSyncTimer = setTimeout(rankSubmit, 1500);
@@ -196,6 +203,7 @@ async function rankFetch() {
     rankCache.list = (Array.isArray(data) ? data : []).filter(x => x.document).map(x => ({
       id: x.document.name.split("/").pop(),
       tier: rankField(x.document.fields.tier),
+      level: rankField(x.document.fields.level),
       elapsed: rankField(x.document.fields.elapsed)
     }));
     rankCache.total = total;
@@ -222,7 +230,7 @@ async function rankFetch() {
 
 function rankBoxInner() {
   const r = state.ranking;
-  let html = `<p class="help">높은 계급이 먼저, 같은 계급이면 그 계급을 더 빨리 단 사람이 위예요.
+  let html = `<p class="help">높은 계급·호봉이 먼저, 같은 호봉이면 그 호봉을 더 빨리 단 사람이 위예요.
     이름 없이 순위만 보여요.</p>`;
 
   if (rankCache.error) html += `<p class="spin-msg miss">${rankCache.error}</p>`;
@@ -231,7 +239,7 @@ function rankBoxInner() {
     html += `<ol class="rank-list">` + rankCache.list.map((e, i) => `
       <li class="${e.id === r.uid && r.joined ? "me" : ""}">
         <span class="rank-no">${i + 1}위</span>
-        <span class="rank-tier">${(RANKS[e.tier] || RANKS[0]).name}</span>
+        <span class="rank-tier">${rankLevelName(e.level, e.tier)}</span>
         <span class="rank-time">${rankDuration(e.elapsed)}</span>
         ${e.id === r.uid && r.joined ? `<span class="rank-me">나</span>` : ""}
       </li>`).join("") + `</ol>`;
@@ -245,7 +253,7 @@ function rankBoxInner() {
   if (!rankEligible()) {
     html += `<p class="help">관리자 계정은 랭킹에 참여할 수 없어요.</p>`;
   } else if (r.joined) {
-    const mine = `${getRank().name} · ${rankDuration(rankElapsed())}`;
+    const mine = `${rankLevelName(state.level)} · ${rankDuration(rankElapsed())}`;
     html += `<div class="rank-mine">${rankCache.myRank ? `내 순위 <b>${rankCache.myRank}위</b>` : "내 기록 올리는 중…"} <small>(${mine})</small></div>`;
     html += `<div class="rank-buttons">
       <button class="btn gray" data-rank-refresh ${rankCache.loading ? "disabled" : ""}>새로고침</button>
