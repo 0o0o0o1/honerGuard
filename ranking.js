@@ -195,10 +195,26 @@ async function rankSubmitScores() {
       }, token);
       r.sent[id] = key;
       if (rankCaches[id]) rankCaches[id].at = 0;
+      // 1위인지 확인 (나보다 높은 기록이 없으면 1위) → 훈장
+      if (!state.boardFirst[id]) {
+        const better = await rankCount("sc_" + id, {
+          fieldFilter: { field: { fieldPath: "key" }, op: "GREATER_THAN", value: { integerValue: String(key) } }
+        }).catch(() => -1);
+        if (better === 0) rankGotFirst(id);
+      }
     } catch (err) {
       rankScoreFail[id] = key;
     }
   }
+}
+
+function rankGotFirst(id) {
+  if (state.boardFirst[id]) return;
+  state.boardFirst[id] = 1;
+  GameSave.save(state);
+  if (typeof render === "function") render();
+  const m = MEDALS.find(x => x.id === "top_" + id);
+  if (m && typeof toast === "function") toast(`랭킹 1위! '${m.name}' 훈장을 받을 수 있어요`);
 }
 
 // save() 때마다 불려요. 보낼 게 있을 때만 잠깐 뒤에 한 번에 보내요
@@ -306,8 +322,9 @@ async function rankFetch(id = rankViewId()) {
       state.stats.rankFirst = 1;
       GameSave.save(state);
       if (typeof render === "function") render();
-      if (typeof toast === "function") toast("진급 랭킹 1위! 훈장 '전군 최강 의장대'를 받을 수 있어요");
+      if (typeof toast === "function") toast("진급 랭킹 1위! '전군 최강 의장대' 훈장을 받을 수 있어요");
     }
+    if (!promo && c.myRank === 1 && r.sent[id] && rankEligible()) rankGotFirst(id);
   } catch (err) {
     c.error = "랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
   } finally {

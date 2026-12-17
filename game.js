@@ -230,11 +230,32 @@ const MEDALS = [
   { id: "upgrade10",   icon: "medalGold", name: "광택의 달인",      desc: "장비 하나를 +10 강화",   points: 1500, check: s => Object.values(s.items).some(lv => lv >= 10) },
   { id: "honor",       icon: "medalGold",   name: "명예 전역",         desc: "원사 명예 전역 (엔딩)",   points: 10000, secret: true, check: s => s.retired },
   { id: "duty10",      icon: "medalSilver", name: "당직 사관",        desc: "당직 근무 10회",         points: 1500, check: s => s.stats.duties >= 10, secret: true },
-  { id: "rankFirst",   icon: "medalGold",   name: "전군 최강 의장대",   desc: "익명 랭킹 1위 달성",      points: 5000, check: s => s.stats.rankFirst >= 1 },
+  { id: "rankFirst",   board: true, icon: "medalGold",   name: "전군 최강 의장대",   desc: "진급 랭킹 1위 달성",      points: 5000, check: s => s.stats.rankFirst >= 1 },
   { id: "dutyPerfect", icon: "medalGold", name: "이상 무!",          desc: "당직 근무 5/5 완벽 대처", points: 2000, check: s => s.stats.dutyPerfect >= 1, secret: true },
   { id: "attend7",     icon: "medalBronze", name: "개근",            desc: "일일 점호 7일 연속",     points: 300,  check: s => s.attendance.best >= 7 },
   { id: "attend30",    icon: "medalGold", name: "한 달 개근",       desc: "일일 점호 30일 연속",    points: 1500, check: s => s.attendance.best >= 30 }
 ];
+
+// 게임·난이도별 랭킹 1위 훈장 (예: 총 돌리기 일병 난이도 1위)
+// 난이도가 높을수록 포상이 커요. 한 번 받으면 순위가 내려가도 유지돼요.
+if (typeof MINIGAMES !== "undefined" && typeof GAME_TIERS !== "undefined") {
+  MINIGAMES.forEach(g => {
+    const [lo, hi] = GAME_TIERS[g.id];
+    for (let t = lo; t <= hi; t++) {
+      const id = `${g.id}_${t}`;
+      MEDALS.push({
+        id: "top_" + id,
+        board: true,
+        nco: t >= 4,
+        icon: t === hi ? "medalGold" : t === hi - 1 ? "medalSilver" : "medalBronze",
+        name: `${g.name} ${RANKS[t].name}`,
+        desc: `${RANKS[t].name} 난이도 랭킹 1위`,
+        points: 1000 + t * 500,
+        check: st => !!(st.boardFirst && st.boardFirst[id])
+      });
+    }
+  });
+}
 
 const BONUS_NAMES = { drill: "제식", spirit: "정신력", command: "지휘력", staminaBonus: "최대 체력" };
 
@@ -329,6 +350,7 @@ function newState(name = "") {
     ranking: { joined: true, uid: "", refresh: "", sentKey: 0, sent: {} },
     miniPick: {},          // { 게임id: 고른 난이도(계급 단계) }
     bests: {},             // { "게임_난이도": { s: 최고 점수, t: 기록한 시각(초) } } (랭킹용)
+    boardFirst: {},        // { "게임_난이도": 1 } 그 랭킹에서 1위를 한 적 있음 (훈장용)
     createdAt: now,
     lastRegen: now,
     medals: {},            // { 훈장id: true }
@@ -509,6 +531,10 @@ function cleanState(raw) {
       const t = Number(raw.miniPick[k]);
       if (typeof GAME_TIERS !== "undefined" && GAME_TIERS[k] && Number.isInteger(t)) s.miniPick[k] = t;
     });
+  }
+  s.boardFirst = {};
+  if (raw.boardFirst && typeof raw.boardFirst === "object") {
+    Object.keys(raw.boardFirst).forEach(k => { if (/^[a-z]+_\d$/.test(k) && raw.boardFirst[k]) s.boardFirst[k] = 1; });
   }
   s.bests = {};
   if (raw.bests && typeof raw.bests === "object") {
@@ -1890,25 +1916,34 @@ function renderMissions() {
   const owned = MEDALS.filter(m => state.medals[m.id]).length;
   html += `<div class="section-title">훈장 ${owned} / ${MEDALS.length}</div>`;
   html += `<div class="medals">`;
-  html += MEDALS.map(m => {
-    const has = state.medals[m.id];
-    const ready = !has && m.check(state);
-    // 간부편 훈장은 병장 때까지 비밀 (반전이 들키지 않게)
-    const hidden = m.secret && !has && !ready && !isNco();
-    return `
-      <div class="medal ${has ? "owned" : ready ? "ready" : ""}">
-        <div class="medal-icon">${icon(has || ready ? m.icon : "lock", 34)}</div>
-        <div class="medal-name">${hidden ? "???" : m.name}</div>
-        <div class="medal-desc">${hidden ? "비밀 훈장" : m.desc}</div>
-        ${ready
-          ? `<button class="btn" data-medal="${m.id}">받기 +${fmt(m.points)}</button>`
-          : `<div class="medal-desc">${has ? "수여 완료" : `포상 ${fmt(m.points)}점`}</div>`}
-      </div>
-    `;
-  }).join("");
+  html += MEDALS.filter(m => !m.board).map(medalCell).join("");
+  html += `</div>`;
+
+  // 랭킹 1위 훈장 (간부 게임 것은 간부가 된 뒤에만 보여요)
+  html += `<div class="section-title">랭킹 1위 훈장</div>`;
+  html += `<p class="help">게임마다, 난이도마다 랭킹 1위를 하면 받아요. 높은 난이도일수록 포상이 커요.</p>`;
+  html += `<div class="medals">`;
+  html += MEDALS.filter(m => m.board && (!m.nco || isNco() || state.medals[m.id])).map(medalCell).join("");
   html += `</div>`;
 
   document.getElementById("panel-mission").innerHTML = html;
+}
+
+function medalCell(m) {
+  const has = state.medals[m.id];
+  const ready = !has && m.check(state);
+  // 간부편 훈장은 병장 때까지 비밀 (반전이 들키지 않게)
+  const hidden = m.secret && !has && !ready && !isNco();
+  return `
+    <div class="medal ${has ? "owned" : ready ? "ready" : ""}">
+      <div class="medal-icon">${icon(has || ready ? m.icon : "lock", 34)}</div>
+      <div class="medal-name">${hidden ? "???" : m.name}</div>
+      <div class="medal-desc">${hidden ? "비밀 훈장" : m.desc}</div>
+      ${ready
+        ? `<button class="btn" data-medal="${m.id}">받기 +${fmt(m.points)}</button>`
+        : `<div class="medal-desc">${has ? "수여 완료" : `포상 ${fmt(m.points)}점`}</div>`}
+    </div>
+  `;
 }
 
 function renderShop() {
