@@ -38,6 +38,34 @@ service cloud.firestore {
       allow delete: if request.auth != null && request.auth.uid == uid;
     }
 
+    // 미니게임 랭킹: sc_게임_난이도 (예: sc_spin_1 = 총 돌리기 일병 난이도)
+    // 점수, 기록 시각, 정렬용 숫자만 허용 (이름 같은 다른 칸은 거절)
+    match /{board}/{uid} {
+      function okBoard() {
+        return board.matches('sc_(stretch_[0-3]|spin_[1-3]|toss_[2-3]|personal_3|crackdown_[4-7]|command_[5-7]|inspect_[6-7]|patrol_7)');
+      }
+      function validScore(d) {
+        return d.keys().hasOnly(['score', 't', 'key', 'updatedAt', 'v'])
+          && d.keys().hasAll(['score', 't', 'key', 'updatedAt', 'v'])
+          && d.v == 1
+          && d.score is int && d.score >= 0
+          && d.score <= {'stretch': 1200, 'spin': 10, 'toss': 20, 'personal': 60,
+                         'crackdown': 300, 'command': 32, 'inspect': 300, 'patrol': 300}[board.split('_')[1]]
+          && d.t is int && d.t >= 1735689600
+          && d.t <= request.time.toMillis() / 1000 + 600
+          && d.key == d.score * 10000000000 + (9999999999 - d.t)
+          && d.updatedAt == request.time;
+      }
+
+      allow read: if okBoard();
+      allow create: if okBoard() && request.auth != null && request.auth.uid == uid
+        && validScore(request.resource.data);
+      allow update: if okBoard() && request.auth != null && request.auth.uid == uid
+        && validScore(request.resource.data)
+        && request.resource.data.key > resource.data.key;
+      allow delete: if okBoard() && request.auth != null && request.auth.uid == uid;
+    }
+
     // 그 밖의 모든 데이터는 막아요
     match /{document=**} {
       allow read, write: if false;

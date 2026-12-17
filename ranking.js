@@ -23,7 +23,6 @@ let rankIdTokenExp = 0;
 let rankBusy = false;
 let rankSyncTimer = null;
 let rankFailKey = 0;                 // 이번 접속에서 거절된 기록 (같은 걸 계속 보내지 않게)
-const rankCache = { list: null, total: 0, myRank: 0, at: 0, error: "", loading: false };
 
 // ---------- 참여 조건 ----------
 
@@ -142,8 +141,8 @@ async function rankSubmit() {
       }]
     }, token);
     r.sentKey = key;
-    rankCache.at = 0;            // 목록 다시 받기
-    if (!state.stats.rankFirst) setTimeout(rankFetch, 500);   // 1위 했는지 확인
+    rankCaches.promo.at = 0;     // 목록 다시 받기
+    if (!state.stats.rankFirst) setTimeout(() => rankFetch("promo"), 500);   // 1위 했는지 확인
   } catch (err) {
     // 거절되면 이번 접속 동안은 같은 기록을 다시 보내지 않아요 (다음 접속 때 다시 시도)
     rankFailKey = key;
@@ -153,14 +152,77 @@ async function rankSubmit() {
   }
 }
 
-// save() 때마다 불려요. 보낼 게 있을 때만 잠깐 뒤에 한 번 보내요
-function rankSync() {
+// ---------- 미니게임 랭킹 (게임 × 난이도별) ----------
+// 서버 칸 이름: sc_게임_난이도 (예: sc_spin_1 = 총 돌리기 일병 난이도)
+// 저장하는 것: 점수, 기록한 시각, 정렬용 숫자뿐이에요.
+
+const RANK_SCORE_MAX = { stretch: 1200, spin: 10, toss: 20, personal: 60, crackdown: 300, command: 32, inspect: 300, patrol: 300 };
+const rankScoreFail = {};            // 이번 접속에서 거절된 기록 { 칸: key }
+
+// 같은 점수면 먼저 기록한 사람이 위
+function scoreKey(score, t) {
+  return score * 10000000000 + (9999999999 - t);
+}
+
+async function rankSubmitScores() {
   const r = state.ranking;
-  if (!r || !r.joined || !rankEligible()) return;
+  if (!rankEligible()) return;
+  const todo = Object.keys(state.bests).filter(id => {
+    const game = id.split("_")[0];
+    const b = state.bests[id];
+    if (!(game in RANK_SCORE_MAX) || b.s > RANK_SCORE_MAX[game]) return false;
+    const key = scoreKey(b.s, b.t);
+    return key > (r.sent[id] || 0) && key !== rankScoreFail[id];
+  });
+  for (const id of todo) {
+    const b = state.bests[id];
+    const key = scoreKey(b.s, b.t);
+    try {
+      const token = await rankToken();
+      await rankPost(`${RANK_DOCS}:commit`, {
+        writes: [{
+          update: {
+            name: `projects/${RANK_CFG.projectId}/databases/(default)/documents/sc_${id}/${r.uid}`,
+            fields: {
+              score: { integerValue: String(b.s) },
+              t: { integerValue: String(b.t) },
+              key: { integerValue: String(key) },
+              v: { integerValue: "1" }
+            }
+          },
+          updateTransforms: [{ fieldPath: "updatedAt", setToServerValue: "REQUEST_TIME" }]
+        }]
+      }, token);
+      r.sent[id] = key;
+      if (rankCaches[id]) rankCaches[id].at = 0;
+    } catch (err) {
+      rankScoreFail[id] = key;
+    }
+  }
+}
+
+// save() 때마다 불려요. 보낼 게 있을 때만 잠깐 뒤에 한 번에 보내요
+function rankHasPending() {
+  const r = state.ranking;
   const key = rankKey(state.level, rankElapsed());
-  if (key <= r.sentKey || key === rankFailKey) return;
+  if (key > r.sentKey && key !== rankFailKey) return true;
+  return Object.keys(state.bests).some(id => {
+    const b = state.bests[id];
+    const k = scoreKey(b.s, b.t);
+    return k > (r.sent[id] || 0) && k !== rankScoreFail[id];
+  });
+}
+
+function rankSync() {
+  if (!state.ranking || !rankEligible() || !rankHasPending()) return;
   clearTimeout(rankSyncTimer);
-  rankSyncTimer = setTimeout(rankSubmit, 1500);
+  rankSyncTimer = setTimeout(async () => {
+    if (rankBusy) return rankSync();
+    await rankSubmit();
+    rankBusy = true;
+    try { await rankSubmitScores(); } finally { rankBusy = false; GameSave.save(state); }
+    if (rankViewOpen()) renderRanking();
+  }, 1500);
 }
 
 function rankField(f) {
@@ -168,8 +230,8 @@ function rankField(f) {
   return Number(f.integerValue || f.doubleValue || 0);
 }
 
-async function rankCount(where) {
-  const q = { from: [{ collectionId: "ranking" }] };
+async function rankCount(collection, where) {
+  const q = { from: [{ collectionId: collection }] };
   if (where) q.where = where;
   const data = await rankPost(`${RANK_DOCS}:runAggregationQuery`, {
     structuredAggregationQuery: { structuredQuery: q, aggregations: [{ alias: "n", count: {} }] }
@@ -178,155 +240,202 @@ async function rankCount(where) {
   return row ? rankField(row.result.aggregateFields.n) : 0;
 }
 
-async function rankFetch() {
-  if (rankCache.loading) { rankCache.again = true; return; }   // 끝나고 한 번 더
-  rankCache.loading = true;
-  rankCache.again = false;
-  rankRefreshBox();
+// ---------- 순위 받아오기 ----------
+
+const rankCaches = {};               // { "promo" | "spin_1" ...: { list, total, myRank, at, error, loading } }
+const rankCache = rankCaches.promo = { list: null, total: 0, myRank: 0, at: 0, error: "", loading: false };
+const rankView = { game: "promo", tier: {} };   // 랭킹 탭에서 보고 있는 칸
+
+function rankCacheOf(id) {
+  return rankCaches[id] || (rankCaches[id] = { list: null, total: 0, myRank: 0, at: 0, error: "", loading: false });
+}
+
+function rankViewId() {
+  if (rankView.game === "promo") return "promo";
+  return boardId(rankView.game, rankViewTier(rankView.game));
+}
+
+function rankViewTier(game) {
+  const [lo, hi] = GAME_TIERS[game];
+  const t = rankView.tier[game];
+  if (t >= lo && t <= hi) return t;
+  return pickedTier(game);           // 처음엔 내가 고른 난이도
+}
+
+async function rankFetch(id = rankViewId()) {
+  const c = rankCacheOf(id);
+  if (c.loading) { c.again = true; return; }   // 끝나고 한 번 더
+  c.loading = true;
+  c.again = false;
+  if (rankViewOpen()) renderRanking();
   try {
+    const promo = id === "promo";
+    const coll = promo ? "ranking" : "sc_" + id;
     const r = state.ranking;
-    const mineKey = r.joined && r.sentKey > 0 ? r.sentKey : 0;
-    // 목록, 전체 인원, 내 순위를 한꺼번에 받아요
+    const mineKey = promo ? (r.sentKey > 0 ? r.sentKey : 0) : (r.sent[id] || 0);
     const [data, total, better] = await Promise.all([
       rankPost(`${RANK_DOCS}:runQuery`, {
         structuredQuery: {
-          from: [{ collectionId: "ranking" }],
+          from: [{ collectionId: coll }],
           orderBy: [{ field: { fieldPath: "key" }, direction: "DESCENDING" }],
           limit: RANK_TOP
         }
       }),
-      rankCount(null),
-      mineKey ? rankCount({
+      rankCount(coll, null),
+      mineKey ? rankCount(coll, {
         fieldFilter: { field: { fieldPath: "key" }, op: "GREATER_THAN", value: { integerValue: String(mineKey) } }
       }) : Promise.resolve(-1)
     ]);
-    rankCache.list = (Array.isArray(data) ? data : []).filter(x => x.document).map(x => ({
-      id: x.document.name.split("/").pop(),
-      tier: rankField(x.document.fields.tier),
-      level: rankField(x.document.fields.level),
-      elapsed: rankField(x.document.fields.elapsed)
-    }));
-    rankCache.total = total;
-    rankCache.myRank = better >= 0 ? better + 1 : 0;
-    rankCache.error = "";
-    // 랭킹 1위 달성 → 훈장 (한 번 받으면 순위가 내려가도 유지)
-    if (rankCache.myRank === 1 && rankEligible() && !state.stats.rankFirst) {
+    c.list = (Array.isArray(data) ? data : []).filter(x => x.document).map(x => {
+      const f = x.document.fields;
+      return {
+        id: x.document.name.split("/").pop(),
+        tier: rankField(f.tier),
+        level: rankField(f.level),
+        elapsed: rankField(f.elapsed),
+        score: rankField(f.score),
+        t: rankField(f.t)
+      };
+    });
+    c.total = total;
+    c.myRank = better >= 0 ? better + 1 : 0;
+    c.error = "";
+
+    // 진급 랭킹 1위 달성 → 훈장 (한 번 받으면 순위가 내려가도 유지)
+    if (promo && c.myRank === 1 && rankEligible() && !state.stats.rankFirst) {
       state.stats.rankFirst = 1;
       GameSave.save(state);
       if (typeof render === "function") render();
-      if (typeof toast === "function") toast("랭킹 1위! 훈장 '전군 최강 의장대'를 받을 수 있어요");
+      if (typeof toast === "function") toast("진급 랭킹 1위! 훈장 '전군 최강 의장대'를 받을 수 있어요");
     }
   } catch (err) {
-    rankCache.error = "랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
+    c.error = "랭킹을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.";
   } finally {
-    rankCache.at = Date.now();
-    rankCache.loading = false;
-    rankRefreshBox();
-    if (rankCache.again) setTimeout(rankFetch, 0);
+    c.at = Date.now();
+    c.loading = false;
+    if (rankViewOpen()) renderRanking();
+    if (c.again) setTimeout(() => rankFetch(id), 0);
   }
 }
 
-// ---------- 화면 ----------
+// ---------- 랭킹 탭 화면 ----------
 
-function rankBoxInner() {
+function rankViewOpen() {
+  const p = document.getElementById("panel-ranking");
+  return !!(p && p.classList.contains("active"));
+}
+
+function rankScoreText(game, s) {
+  if (game === "stretch") return `${s >= 1000 ? "완벽" : "성공"} · ${((s % 1000) / 10).toFixed(1)}초 남김`;
+  if (["crackdown", "inspect", "patrol"].includes(game)) return `${s}명`;
+  return `${s} / ${RANK_SCORE_MAX[game]}점`;
+}
+
+function rankDate(t) {
+  const d = new Date(t * 1000);
+  return `${d.getMonth() + 1}.${d.getDate()}`;
+}
+
+function rankGames() {
+  // 간부 게임은 간부가 된 뒤에만 보여요 (반전이 들키지 않게)
+  return MINIGAMES.filter(g => !g.nco || isNco());
+}
+
+function renderRanking() {
+  const panel = document.getElementById("panel-ranking");
+  if (!panel) return;
   const r = state.ranking;
-  let html = `<p class="help">높은 계급·호봉이 먼저, 같은 호봉이면 그 호봉을 더 빨리 단 사람이 위예요.
-    이름 없이 순위만 보여요.</p>`;
+  const id = rankViewId();
+  const c = rankCacheOf(id);
+  const promo = id === "promo";
+  const game = rankView.game;
 
-  if (rankCache.error) html += `<p class="spin-msg miss">${rankCache.error}</p>`;
+  let html = `<p class="help rank-notice">모든 플레이어가 <b>자동으로</b> 랭킹에 올라가요.
+    서버에는 이름 없이 기록과 무작위 번호만 저장되고, 순위만 보여요.</p>`;
 
-  if (rankCache.list && rankCache.list.length) {
-    html += `<ol class="rank-list">` + rankCache.list.map((e, i) => `
-      <li class="${e.id === r.uid && r.joined ? "me" : ""}">
+  // 게임 고르기
+  html += `<div class="rank-tabs">
+    <button class="rank-chip ${promo ? "on" : ""}" data-rank-game="promo">진급</button>
+    ${rankGames().map(g => `<button class="rank-chip ${game === g.id ? "on" : ""}" data-rank-game="${g.id}">${g.name}</button>`).join("")}
+  </div>`;
+
+  // 난이도 고르기
+  if (!promo) {
+    const [lo, hi] = GAME_TIERS[game];
+    const now = rankViewTier(game);
+    if (hi > lo) {
+      html += `<div class="diff-chips rank-diff">난이도 `;
+      for (let t = lo; t <= hi; t++) {
+        if (t >= 4 && !isNco()) break;
+        html += `<button class="diff-chip ${t === now ? "on" : ""}" data-rank-tier="${t}">${RANKS[t].name}</button>`;
+      }
+      html += `</div>`;
+    }
+  }
+
+  html += `<div class="card rank-box">`;
+  html += promo
+    ? `<p class="help">높은 계급·호봉이 먼저, 같은 호봉이면 그 호봉을 더 빨리 단 사람이 위예요.</p>`
+    : `<p class="help">${rankGames().find(g => g.id === game)?.name || ""} ${RANKS[rankViewTier(game)].name} 난이도 · 높은 점수가 먼저, 같은 점수면 먼저 기록한 사람이 위예요.</p>`;
+
+  if (c.error) html += `<p class="spin-msg miss">${c.error}</p>`;
+
+  const isMe = e => !!r.uid && e.id === r.uid;
+  if (c.list && c.list.length) {
+    html += `<ol class="rank-list">` + c.list.map((e, i) => `
+      <li class="${isMe(e) ? "me" : ""}">
         <span class="rank-no">${i + 1}위</span>
-        <span class="rank-tier">${rankLevelName(e.level, e.tier)}</span>
-        <span class="rank-time">${rankDuration(e.elapsed)}</span>
-        ${e.id === r.uid && r.joined ? `<span class="rank-me">나</span>` : ""}
+        ${promo
+          ? `<span class="rank-tier">${rankLevelName(e.level, e.tier)}</span><span class="rank-time">${rankDuration(e.elapsed)}</span>`
+          : `<span class="rank-score">${rankScoreText(game, e.score)}</span><span class="rank-time">${e.t ? rankDate(e.t) : ""}</span>`}
+        ${isMe(e) ? `<span class="rank-me">나</span>` : ""}
       </li>`).join("") + `</ol>`;
-    html += `<p class="help rank-total">참여 ${fmt(rankCache.total)}명</p>`;
-  } else if (rankCache.list) {
-    html += `<p class="help">아직 참여한 사람이 없어요. 첫 번째로 올라가 보세요!</p>`;
-  } else if (rankCache.loading) {
+    html += `<p class="help rank-total">참여 ${fmt(c.total)}명</p>`;
+  } else if (c.list) {
+    html += `<p class="help">아직 기록이 없어요. 첫 번째로 올라가 보세요!</p>`;
+  } else {
     html += `<p class="help">불러오는 중…</p>`;
   }
 
+  // 내 기록
   if (!rankEligible()) {
-    html += `<p class="help">관리자 계정은 랭킹에 참여할 수 없어요.</p>`;
-  } else if (r.joined) {
+    html += `<p class="help">관리자 계정은 랭킹에 올라가지 않아요.</p>`;
+  } else if (promo) {
     const mine = `${rankLevelName(state.level)} · ${rankDuration(rankElapsed())}`;
-    html += `<div class="rank-mine">${rankCache.myRank ? `내 순위 <b>${rankCache.myRank}위</b>` : "내 기록 올리는 중…"} <small>(${mine})</small></div>`;
-    html += `<div class="rank-buttons">
-      <button class="btn gray" data-rank-refresh ${rankCache.loading ? "disabled" : ""}>새로고침</button>
-      <button class="btn gray" data-rank-leave>랭킹에서 빠지기</button>
-    </div>`;
+    html += `<div class="rank-mine">${c.myRank ? `내 순위 <b>${c.myRank}위</b>` : "내 기록 올리는 중…"} <small>(${mine})</small></div>`;
   } else {
-    html += `<button class="btn wide" data-rank-join>랭킹 참여하기</button>`;
+    const b = state.bests[id];
+    html += `<div class="rank-mine">${!b ? "아직 이 난이도 기록이 없어요"
+      : c.myRank && r.sent[id] ? `내 순위 <b>${c.myRank}위</b> <small>(${rankScoreText(game, b.s)})</small>`
+      : `내 기록 올리는 중… <small>(${rankScoreText(game, b.s)})</small>`}</div>`;
   }
-  return html;
+  html += `<button class="btn gray wide" data-rank-refresh ${c.loading ? "disabled" : ""}>새로고침</button>`;
+  html += `</div>`;
+
+  panel.innerHTML = html;
 }
 
-function rankBoxHtml() {
-  if (Date.now() - rankCache.at > RANK_REFRESH_MS && !rankCache.loading) setTimeout(rankFetch, 0);
-  return `<div class="section-title">랭킹</div><div class="card rank-box" id="rank-box">${rankBoxInner()}</div>`;
-}
-
-function rankRefreshBox() {
-  const box = document.getElementById("rank-box");
-  if (box) box.innerHTML = rankBoxInner();
-}
-
-function rankJoin() {
-  confirmModal(
-    "랭킹에 참여할까요?",
-    `서버에는 <b>계급</b>과 <b>그 계급을 다는 데 걸린 시간</b>, 기기마다 자동으로 만들어지는 <b>무작위 번호</b>만 저장돼요.<br>
-     게임 속 이름이나 기기 정보는 보내지 않고, 다른 사람에게는 순위만 보여요.<br>
-     언제든 <b>랭킹에서 빠지기</b>로 기록을 지울 수 있어요.`,
-    "참여하기",
-    async () => {
-      state.ranking.joined = true;
-      save();
-      rankRefreshBox();
-      await rankSubmit();
-      await rankFetch();
-      toast("랭킹에 참여했어요!");
-    }
-  );
-}
-
-function rankLeave() {
-  confirmModal(
-    "랭킹에서 빠질까요?",
-    "서버에 있는 내 기록이 지워져요. 나중에 다시 참여할 수 있어요.",
-    "빠지기",
-    async () => {
-      const r = state.ranking;
-      try {
-        if (r.uid) {
-          const token = await rankToken();
-          const res = await fetch(`${RANK_DOCS}/ranking/${r.uid}`, { method: "DELETE", headers: { Authorization: "Bearer " + token } });
-          if (!res.ok && res.status !== 404) throw new Error("HTTP " + res.status);
-        }
-        r.joined = false;
-        r.sentKey = 0;
-        save();
-        rankCache.at = 0;
-        await rankFetch();
-        toast("랭킹에서 빠졌어요");
-      } catch (err) {
-        toast("지금은 빠질 수 없어요. 인터넷 연결을 확인해 주세요.");
-      }
-    },
-    true
-  );
+// 랭킹 탭을 열거나 칸을 바꿀 때: 오래된 목록이면 새로 받아요
+function rankOpenTab() {
+  const c = rankCacheOf(rankViewId());
+  renderRanking();
+  if (Date.now() - c.at > RANK_REFRESH_MS && !c.loading) rankFetch();
 }
 
 document.addEventListener("click", e => {
   const btn = e.target.closest("button");
   if (!btn || btn.disabled) return;
-  if ("rankJoin" in btn.dataset) rankJoin();
-  else if ("rankLeave" in btn.dataset) rankLeave();
-  else if ("rankRefresh" in btn.dataset) rankFetch();
+  const d = btn.dataset;
+  if (d.rankGame) {
+    rankView.game = d.rankGame;
+    rankOpenTab();
+  } else if (d.rankTier) {
+    rankView.tier[rankView.game] = Number(d.rankTier);
+    rankOpenTab();
+  } else if ("rankRefresh" in d) {
+    rankFetch();
+  }
 });
 
-// 처음 열 때 못 보낸 기록이 있으면 보내기
+// 처음 열 때 못 보낸 기록이 있으면 보내기 (모두 자동 참여)
 setTimeout(rankSync, 3000);

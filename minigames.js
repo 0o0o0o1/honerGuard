@@ -29,7 +29,7 @@ const STRETCH = {
 };
 
 function stretchHeal(perfect) {
-  const h = STRETCH.heal[getRank().name] || STRETCH.heal[isNco() ? "병장" : "이병"];
+  const h = STRETCH.heal[RANKS[pickedTier("stretch")].name] || STRETCH.heal["이병"];
   return perfect ? h.perfect : h.win;
 }
 
@@ -70,6 +70,62 @@ function rankTier() {
   return Math.max(0, RANKS.indexOf(getRank()));
 }
 
+// 게임별로 고를 수 있는 난이도 (계급 단계 [처음, 끝])
+// 지금 계급까지의 난이도 중에서 골라서 할 수 있어요. 예) 병장: 일병·상병·병장 난이도
+const GAME_TIERS = {
+  stretch:   [0, 3],
+  spin:      [1, 3],
+  toss:      [2, 3],
+  personal:  [3, 3],
+  crackdown: [4, 7],
+  command:   [5, 7],
+  inspect:   [6, 7],
+  patrol:    [7, 7]
+};
+
+// 지금 고를 수 있는 난이도 목록
+function availTiers(game) {
+  const [lo, hi] = GAME_TIERS[game];
+  const top = Math.min(hi, rankTier());
+  const list = [];
+  for (let t = lo; t <= top; t++) list.push(t);
+  return list.length ? list : [lo];
+}
+
+// 고른 난이도 (안 골랐으면 가장 높은 난이도)
+function pickedTier(game) {
+  const list = availTiers(game);
+  const p = state.miniPick && state.miniPick[game];
+  return list.includes(p) ? p : list[list.length - 1];
+}
+
+function pickMiniTier(value) {
+  const [game, t] = value.split(":");
+  if (!GAME_TIERS[game] || !availTiers(game).includes(Number(t))) return;
+  state.miniPick[game] = Number(t);
+  save();
+  render();
+}
+
+// 랭킹 칸 이름: 게임_난이도 (예: spin_1 = 총 돌리기 일병 난이도)
+function boardId(game, tier = pickedTier(game)) {
+  return `${game}_${tier}`;
+}
+
+function bestScore(game, tier = pickedTier(game)) {
+  const b = state.bests && state.bests[boardId(game, tier)];
+  return b ? b.s : 0;
+}
+
+// 게임이 끝나면 그 난이도의 최고 기록을 남겨요 (랭킹에 자동으로 올라가요)
+function recordBest(game, score) {
+  const id = boardId(game);
+  const old = state.bests[id];
+  if (old && old.s >= score) return false;
+  state.bests[id] = { s: Math.max(0, Math.round(score)), t: Math.floor(Date.now() / 1000) };
+  return true;
+}
+
 // 만점일 때 보상 (점수 비율만큼 받아요). null = 아직 못 하는 계급
 const MINI_REWARDS = {
   //          이병                          일병                                        상병                                         병장
@@ -93,7 +149,7 @@ const NCO_GAME_REWARDS = {
 function miniReward(game, ratio) {
   const nco = NCO_GAME_REWARDS[game];
   if (nco) {
-    const m = 1 + Math.max(0, rankTier() - nco.from) * 0.3;
+    const m = 1 + Math.max(0, pickedTier(game) - nco.from) * 0.3;
     ratio = Math.max(0, Math.min(1, ratio));
     return {
       xp: Math.round(nco.xp * m * ratio),
@@ -105,7 +161,7 @@ function miniReward(game, ratio) {
   }
   const table = MINI_REWARDS[game];
   const tier = rankTier();
-  const base = table[Math.min(3, tier)] || table.filter(Boolean).pop();
+  const base = table[pickedTier(game)] || table.filter(Boolean).pop();   // 고른 난이도의 보상
   const mult = tier > 3 ? 1 + (tier - 3) * 0.5 : 1;    // 간부 보상 배수
   ratio = Math.max(0, Math.min(1, ratio));
   return {
@@ -172,7 +228,7 @@ const MINI_DIFF = {
 };
 
 function diff(game, key) {
-  return MINI_DIFF[game][key][Math.min(3, rankTier())];   // 간부는 병장 난이도
+  return MINI_DIFF[game][key][Math.min(3, pickedTier(game))];   // 고른 난이도 (간부도 병사 게임은 병장까지)
 }
 
 // 간부 미니게임 설정
@@ -182,8 +238,8 @@ const INSPECT   = { unlockLevel: 28, cost: 40, rounds: 5 };  // 상사: 복장 �
 const PATROL    = { unlockLevel: 33, cost: 45, time: 30 };   // 원사: 당직 순찰
 
 // 간부 미니게임 안에서의 난이도 단계 (해금 계급 0 → 원사까지 올라갈수록 1, 2, 3)
-function ncoStep(fromTier) {
-  return Math.max(0, Math.min(3, rankTier() - fromTier));
+function ncoStep(game) {
+  return Math.max(0, Math.min(3, pickedTier(game) - GAME_TIERS[game][0]));
 }
 
 const MINIGAMES = [
@@ -195,43 +251,43 @@ const MINIGAMES = [
   },
   {
     id: "spin", icon: "rifle", name: "총 돌리기", unlockLevel: SPIN.unlockLevel,
-    desc: () => `움직이는 칸에 맞춰 탭! 체력 ${SPIN.cost} · 최고 ${state.stats.spinBest}/10점<br>${maxRewardText("spin")}`,
+    desc: () => `움직이는 칸에 맞춰 탭! 체력 ${SPIN.cost} · 최고 ${bestScore("spin")}/10점<br>${maxRewardText("spin")}`,
     canPlay: () => state.stamina >= SPIN.cost,
     start: () => startSpin()
   },
   {
     id: "toss", icon: "toss", name: "던져잡기", unlockLevel: TOSS.unlockLevel,
-    desc: () => `목표 높이로 던지고 받기! 체력 ${TOSS.cost} · 최고 ${state.stats.tossBest}/20점<br>${maxRewardText("toss")}`,
+    desc: () => `목표 높이로 던지고 받기! 체력 ${TOSS.cost} · 최고 ${bestScore("toss")}/20점<br>${maxRewardText("toss")}`,
     canPlay: () => state.stamina >= TOSS.cost,
     start: () => startToss()
   },
   {
     id: "personal", icon: "personal", name: "개인동작", unlockLevel: PERSONAL.unlockLevel,
-    desc: () => `빨라지는 박자에 맞춰 총 돌리기! "동작 그만"엔 참기 · 체력 ${PERSONAL.cost} · 최고 ${state.stats.personalBest}/${PERSONAL.beats * 2}점<br>${maxRewardText("personal")}`,
+    desc: () => `빨라지는 박자에 맞춰 총 돌리기! "동작 그만"엔 참기 · 체력 ${PERSONAL.cost} · 최고 ${bestScore("personal")}/${PERSONAL.beats * 2}점<br>${maxRewardText("personal")}`,
     canPlay: () => state.stamina >= PERSONAL.cost,
     start: () => startPersonal()
   },
   {
     id: "crackdown", nco: true, icon: "stretch", name: "스트레칭 단속", unlockLevel: CRACKDOWN.unlockLevel,
-    desc: () => `대열 속 몰래 스트레칭하는 병사를 잡아라! 체력 ${CRACKDOWN.cost} · 최고 ${state.stats.crackdownBest}명<br>${maxRewardText("crackdown")}`,
+    desc: () => `대열 속 몰래 스트레칭하는 병사를 잡아라! 체력 ${CRACKDOWN.cost} · 최고 ${bestScore("crackdown")}명<br>${maxRewardText("crackdown")}`,
     canPlay: () => state.stamina >= CRACKDOWN.cost,
     start: () => startCrackdown()
   },
   {
     id: "command", nco: true, icon: "megaphone", name: "구령 지휘", unlockLevel: COMMANDO.unlockLevel,
-    desc: () => `예령·동령을 박자에 맞춰! 체력 ${COMMANDO.cost} · 최고 ${state.stats.commandBest}/${COMMANDO.rounds * 4}점<br>${maxRewardText("command")}`,
+    desc: () => `예령·동령을 박자에 맞춰! 체력 ${COMMANDO.cost} · 최고 ${bestScore("command")}/${COMMANDO.rounds * 4}점<br>${maxRewardText("command")}`,
     canPlay: () => state.stamina >= COMMANDO.cost,
     start: () => startCommand()
   },
   {
     id: "inspect", nco: true, icon: "clipboard", name: "복장 검열", unlockLevel: INSPECT.unlockLevel,
-    desc: () => `복장 불량 병사를 찾아라! 체력 ${INSPECT.cost} · 최고 ${state.stats.inspectBest}명<br>${maxRewardText("inspect")}`,
+    desc: () => `복장 불량 병사를 찾아라! 체력 ${INSPECT.cost} · 최고 ${bestScore("inspect")}명<br>${maxRewardText("inspect")}`,
     canPlay: () => state.stamina >= INSPECT.cost,
     start: () => startInspect()
   },
   {
     id: "patrol", nco: true, icon: "lock", name: "당직 순찰", unlockLevel: PATROL.unlockLevel,
-    desc: () => `손전등으로 몰래 폰 하는 병사를 잡아라! 체력 ${PATROL.cost} · 최고 ${state.stats.patrolBest}명<br>${maxRewardText("patrol")}`,
+    desc: () => `손전등으로 몰래 폰 하는 병사를 잡아라! 체력 ${PATROL.cost} · 최고 ${bestScore("patrol")}명<br>${maxRewardText("patrol")}`,
     canPlay: () => state.stamina >= PATROL.cost,
     start: () => startPatrol()
   }
@@ -254,6 +310,7 @@ function renderMinigames() {
         <div class="info">
           <div class="title">${g.name} ${locked ? icon("lock", 14) : ""}</div>
           <div class="desc">${locked ? `${rankLabel(g.unlockLevel)}부터 해금` : g.desc()}</div>
+          ${locked ? "" : diffChips(g.id)}
         </div>
         <button class="btn" data-game="${g.id}" ${locked || !g.canPlay() ? "disabled" : ""}>시작</button>
       </div>
@@ -261,6 +318,15 @@ function renderMinigames() {
   }).join("");
 
   return html;
+}
+
+// 난이도 고르기 버튼 (고를 게 2개 이상일 때만)
+function diffChips(game) {
+  const list = availTiers(game);
+  if (list.length < 2) return "";
+  const now = pickedTier(game);
+  return `<div class="diff-chips">난이도 ${list.map(t =>
+    `<button class="diff-chip ${t === now ? "on" : ""}" data-mdiff="${game}:${t}">${RANKS[t].name}</button>`).join("")}</div>`;
 }
 
 function startMinigame(id) {
@@ -531,6 +597,8 @@ function startStretch() {
       if (state.stamina >= maxStamina()) state.lastRegen = Date.now();
       state.stats.stretchWins++;
       if (perfect) state.stats.stretchPerfect++;
+      // 랭킹 점수: 완벽이면 1000점 + 남은 시간(0.1초 단위)
+      recordBest("stretch", (perfect ? 1000 : 0) + Math.round(Math.max(0, timeLeft) * 10));
       const gainText = giveMiniReward("stretch", perfect ? 1 : 0.6, { heal, spirit: perfect ? 2 : 1 });
       iconName = perfect ? "star" : "check";
       title = perfect ? "완벽한 은폐!" : "스트레칭 성공";
@@ -720,6 +788,7 @@ function startSpin() {
     const gainText = giveMiniReward("spin", score / (SPIN.rounds * 2));
     state.stats.spins++;
     state.stats.spinBest = Math.max(state.stats.spinBest, score);
+    recordBest("spin", score);
     trackDaily("train");               // 미니게임도 훈련 1회로 쳐요
 
     save();
@@ -937,6 +1006,7 @@ function startToss() {
     const gainText = giveMiniReward("toss", total / (TOSS.rounds * 4));
     state.stats.tosses++;
     state.stats.tossBest = Math.max(state.stats.tossBest, total);
+    recordBest("toss", total);
     state.stats.tossDrops += drops;
     trackDaily("train");
 
@@ -1195,6 +1265,7 @@ function startPersonal(practice = false) {
     const gainText = giveMiniReward("personal", score / max);
     state.stats.personals++;
     state.stats.personalBest = Math.max(state.stats.personalBest, score);
+    recordBest("personal", score);
     trackDaily("train");
 
     save();
@@ -1256,6 +1327,7 @@ function soldierSvg(opt = {}) {
 // 결과 창 (간부 미니게임 공통)
 function ncoResult(game, title, score, maxText, ratio, detail, statKey) {
   state.stats[statKey] = Math.max(state.stats[statKey] || 0, score);
+  recordBest(game, score);
   const gainText = giveMiniReward(game, ratio);
   trackDaily("train");
   save();
@@ -1283,7 +1355,7 @@ function startCrackdown() {
   save();
   render();
 
-  const step = ncoStep(4);
+  const step = ncoStep("crackdown");
   const COLS = 4;
   const ROWS = step >= 2 ? 4 : 3;
   const N = COLS * ROWS;
@@ -1420,7 +1492,7 @@ function startCommand() {
   save();
   render();
 
-  const step = ncoStep(5);
+  const step = ncoStep("command");
   const BEAT_NAMES = ["하나", "둘", "셋", "넷"];
   showModal(`
     <h2>구령 지휘</h2>
@@ -1653,7 +1725,7 @@ function startInspect() {
   save();
   render();
 
-  const step = ncoStep(6);
+  const step = ncoStep("inspect");
   const COLS = step >= 1 ? 4 : 3;
   const ROWS = step >= 2 ? 4 : 3;
   const N = COLS * ROWS;

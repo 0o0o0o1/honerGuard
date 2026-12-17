@@ -13,7 +13,7 @@ const NCO_START = 19;              // 하사 1호봉 (전문하사편 시작)
 const BASE_STAMINA = 100;
 const REGEN_SECONDS = 20;          // 체력 1 회복에 걸리는 시간(초)
 // 게임을 고칠 때마다 이 날짜를 바꿔 주세요 (기록 탭 맨 아래에 표시)
-const LAST_UPDATED = "2026.12.15";
+const LAST_UPDATED = "2026.12.17";
 
 const MAX_ITEM_LEVEL = 10;         // 장비 최대 강화 단계
 
@@ -326,7 +326,9 @@ function newState(name = "") {
     everAdmin: false,      // 관리자 이름을 한 번이라도 썼으면 랭킹 제외
     rankAt: { 0: now },    // { 계급 번호: 그 계급을 단 시각 } (랭킹용)
     levelAt: now,          // 지금 호봉을 단 시각 (랭킹용)
-    ranking: { joined: false, uid: "", refresh: "", sentKey: 0 },
+    ranking: { joined: true, uid: "", refresh: "", sentKey: 0, sent: {} },
+    miniPick: {},          // { 게임id: 고른 난이도(계급 단계) }
+    bests: {},             // { "게임_난이도": { s: 최고 점수, t: 기록한 시각(초) } } (랭킹용)
     createdAt: now,
     lastRegen: now,
     medals: {},            // { 훈장id: true }
@@ -488,12 +490,35 @@ function cleanState(raw) {
   s.levelAt = lvAt > 0 ? lvAt : s.level === getRank(s.level).from ? s.rankAt[tierNow] : Date.now();
 
   const rk = raw.ranking && typeof raw.ranking === "object" ? raw.ranking : {};
+  const sent = {};
+  if (rk.sent && typeof rk.sent === "object") {
+    Object.keys(rk.sent).forEach(k => { if (/^[a-z]+_\d$/.test(k)) sent[k] = num(rk.sent[k], 0); });
+  }
   s.ranking = {
-    joined: rk.joined === true,
+    joined: true,            // 랭킹은 모두 자동 참여 (이름 없이 순위만)
     uid: typeof rk.uid === "string" ? rk.uid : "",
     refresh: typeof rk.refresh === "string" ? rk.refresh : "",
-    sentKey: num(rk.sentKey, 0)
+    sentKey: num(rk.sentKey, 0),
+    sent
   };
+
+  // 미니게임 난이도 선택 / 난이도별 최고 기록
+  s.miniPick = {};
+  if (raw.miniPick && typeof raw.miniPick === "object") {
+    Object.keys(raw.miniPick).forEach(k => {
+      const t = Number(raw.miniPick[k]);
+      if (typeof GAME_TIERS !== "undefined" && GAME_TIERS[k] && Number.isInteger(t)) s.miniPick[k] = t;
+    });
+  }
+  s.bests = {};
+  if (raw.bests && typeof raw.bests === "object") {
+    Object.keys(raw.bests).forEach(k => {
+      const b = raw.bests[k];
+      if (/^[a-z]+_\d$/.test(k) && b && Number(b.s) >= 0 && Number(b.t) > 0) {
+        s.bests[k] = { s: Math.round(Number(b.s)), t: Math.floor(Number(b.t)) };
+      }
+    });
+  }
 
   return s;
 }
@@ -1628,6 +1653,7 @@ function render() {
   renderMissions();
   renderShop();
   renderRecord();
+  if (typeof renderRanking === "function") renderRanking();
 }
 
 function renderStatus() {
@@ -1978,7 +2004,6 @@ function renderRecord() {
   `;
 
   html += `
-    ${typeof rankBoxHtml === "function" ? rankBoxHtml() : ""}
     <div class="section-title">저장</div>
     <div class="card">
       <p class="help">진행 상황은 <b>이 기기의 이 브라우저</b>에 자동으로 저장돼요.
@@ -2155,6 +2180,7 @@ document.querySelectorAll(".gtab").forEach(tab => {
     document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
     tab.classList.add("active");
     document.getElementById("panel-" + tab.dataset.panel).classList.add("active");
+    if (tab.dataset.panel === "ranking" && typeof rankOpenTab === "function") rankOpenTab();
   });
 });
 
@@ -2175,6 +2201,7 @@ document.querySelector(".container").addEventListener("click", e => {
   else if ("ending" in d) startEnding();
   else if ("diary" in d) showServiceDiary(false);
   else if ("exam" in d) takeExam();
+  else if (d.mdiff) pickMiniTier(d.mdiff);
   else if (d.game) startMinigame(d.game);
   else if ("export" in d) showExportCode();
   else if ("import" in d) showImportCode();
